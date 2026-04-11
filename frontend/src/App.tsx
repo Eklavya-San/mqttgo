@@ -14,9 +14,16 @@ import { EventsOn } from '../wailsjs/runtime/runtime';
 function App() {
     const { loadConnections, currentView, activeConnectionId, connections, statuses, disconnect, connect } = useMqttStore();
     const [sysStats, setSysStats] = useState({ cpu: '0.0%', mem: '0MB' });
+    const [appVersion, setAppVersion] = useState('0.0.0');
 
     useEffect(() => {
         loadConnections();
+        
+        // Fetch version from backend
+        import('../wailsjs/go/main/App').then(Backend => {
+            Backend.GetAppVersion().then(setAppVersion);
+        });
+
         const unlisten = EventsOn('sys:stats', (stats: any) => {
             setSysStats(stats);
         });
@@ -124,7 +131,7 @@ function App() {
                     </div>
                 </div>
                 <div className="text-[10px] font-mono text-outline-variant">
-                    v1.0.0-stable | 127.0.0.1 | <span className="text-primary-fixed-dim font-bold">LOCAL_INSTANCE</span>
+                    v{appVersion} | 127.0.0.1 | <span className="text-primary-fixed-dim font-bold">LOCAL_INSTANCE</span>
                 </div>
             </footer>
         </div>

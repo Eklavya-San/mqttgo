@@ -24,6 +24,8 @@ type App struct {
 	db       *storage.DBStorage
 }
 
+const AppVersion = "1.0.0"
+
 // NewApp creates a new App application struct
 func NewApp() *App {
 	return &App{
@@ -65,6 +67,11 @@ func (a *App) statsTicker() {
 // GetConnections returns saved connection profiles
 func (a *App) GetConnections() ([]mqtt.ConnectionConfig, error) {
 	return a.storage.LoadConnections()
+}
+
+// GetAppVersion returns the current application version
+func (a *App) GetAppVersion() string {
+	return AppVersion
 }
 
 // SaveConnections saves connection profiles
