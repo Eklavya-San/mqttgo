@@ -1,0 +1,42 @@
+# Wails / Build Artifacts
+build/bin/
+build/windows/
+frontend/dist/
+frontend/wailsjs/go/
+frontend/wailsjs/runtime/
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+vendor/
+
+# Go
+.gocache/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# SQLite / Database
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# IDEs / Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Environment / Logs
+.env
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+build_error.txt

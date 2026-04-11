@@ -1,0 +1,467 @@
+import { create } from "zustand";
+import { mqtt } from "../../wailsjs/go/models";
+import * as App from "../../wailsjs/go/main/App";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
+
+const eventUnsubs = new Map<string, () => void>();
+
+interface Message {
+  id: string;
+  topic: string;
+  payload: string;
+  qos: number;
+  retain: boolean;
+  timestamp: string;
+  direction: "incoming" | "outgoing";
+  properties?: any;
+}
+
+interface ConnectionState {
+  connections: mqtt.ConnectionConfig[];
+  activeConnectionId: string | null;
+  messages: Record<string, Message[]>;
+  statuses: Record<string, string>;
+  isPaused: Record<string, boolean>;
+  globalPaused: boolean;
+  isReplaying: Record<string, boolean>;
+  replayTimeRange: Record<string, any>;
+  replayMessages: Record<string, Message[]>;
+
+  setConnections: (connections: mqtt.ConnectionConfig[]) => void;
+  setActiveConnection: (id: string | null) => void;
+  addMessage: (connectionId: string, message: Message) => void;
+  batchMessages: (connectionId: string, messages: Message[]) => void;
+  clearMessages: (connectionId: string) => void;
+  togglePause: (connectionId: string) => void;
+  toggleGlobalPause: () => void;
+  startReplay: (connectionId: string) => Promise<void>;
+  stopReplay: (connectionId: string) => void;
+  setReplayTime: (connectionId: string, timestamp: number) => Promise<void>;
+
+  setStatus: (connectionId: string, status: string) => void;
+
+  loadConnections: () => Promise<void>;
+  saveConnections: () => Promise<void>;
+  addConnection: (config: mqtt.ConnectionConfig) => Promise<void>;
+  updateConnection: (config: mqtt.ConnectionConfig) => Promise<void>;
+  deleteConnection: (id: string) => Promise<void>;
+  connect: (config: mqtt.ConnectionConfig) => Promise<void>;
+  disconnect: (id: string) => Promise<void>;
+  publish: (
+    id: string,
+    topic: string,
+    payload: string,
+    qos: number,
+    retain: boolean,
+  ) => Promise<void>;
+
+  loadHistory: (id: string) => Promise<void>;
+  exportMessages: (id: string, format: "csv" | "json") => Promise<void>;
+
+  addSubscription: (
+    connectionId: string,
+    topic: string,
+    qos: number,
+  ) => Promise<void>;
+  removeSubscription: (connectionId: string, topic: string) => Promise<void>;
+  toggleSubscription: (connectionId: string, topic: string) => Promise<void>;
+
+  currentView: "connections" | "streams" | "analytics" | "logs" | "global";
+  setView: (view: "connections" | "streams" | "analytics" | "logs" | "global") => void;
+}
+
+function decodePayload(payload: unknown): string {
+  if (typeof payload === "string") {
+    try {
+      return new TextDecoder().decode(
+        Uint8Array.from(atob(payload), (c) => c.charCodeAt(0)),
+      );
+    } catch {
+      return payload;
+    }
+  }
+
+  if (payload instanceof Uint8Array) {
+    return new TextDecoder().decode(payload);
+  }
+
+  if (payload instanceof ArrayBuffer) {
+    return new TextDecoder().decode(new Uint8Array(payload));
+  }
+
+  if (Array.isArray(payload)) {
+    return new TextDecoder().decode(Uint8Array.from(payload as number[]));
+  }
+
+  if (payload == null) {
+    return "";
+  }
+
+  return String(payload);
+}
+
+function upsertConnection(
+  connections: mqtt.ConnectionConfig[],
+  connection: mqtt.ConnectionConfig,
+) {
+  const index = connections.findIndex((item) => item.id === connection.id);
+  if (index === -1) {
+    return [...connections, connection];
+  }
+
+  const next = [...connections];
+  next[index] = connection;
+  return next;
+}
+
+function clearConnectionListeners(connectionId: string) {
+  const unlistenStatus = eventUnsubs.get(`status:${connectionId}`);
+  if (unlistenStatus) {
+    unlistenStatus();
+    eventUnsubs.delete(`status:${connectionId}`);
+  }
+
+  const unlistenMessage = eventUnsubs.get(`message:${connectionId}`);
+  if (unlistenMessage) {
+    unlistenMessage();
+    eventUnsubs.delete(`message:${connectionId}`);
+  }
+}
+
+export const useMqttStore = create<ConnectionState>((set, get) => ({
+  connections: [],
+  activeConnectionId: null,
+  messages: {},
+  statuses: {},
+  isPaused: {},
+  globalPaused: false,
+  isReplaying: {},
+  replayTimeRange: {},
+  replayMessages: {},
+
+  setConnections: (connections) => set({ connections }),
+  setActiveConnection: (id) => {
+    set({ activeConnectionId: id });
+    if (id) {
+      get().loadHistory(id);
+    }
+  },
+  addMessage: (connectionId, message) => set((state) => {
+      const currentMsgs = state.messages[connectionId] || [];
+      // Keep only last 200 messages in RAM for extreme optimization
+      const updatedMsgs = [...currentMsgs, message].slice(-200);
+      return {
+          messages: {
+              ...state.messages,
+              [connectionId]: updatedMsgs
+          }
+      };
+  }),
+  batchMessages: (connectionId, newMessages) => set((state) => {
+      const currentMsgs = state.messages[connectionId] || [];
+      const updatedMsgs = [...currentMsgs, ...newMessages].slice(-200);
+      return {
+          messages: {
+              ...state.messages,
+              [connectionId]: updatedMsgs
+          }
+      };
+  }),
+
+  clearMessages: (connectionId) =>
+    set((state) => ({
+      messages: {
+        ...state.messages,
+        [connectionId]: [],
+      },
+    })),
+
+  togglePause: (connectionId) =>
+    set((state) => ({
+      isPaused: {
+        ...state.isPaused,
+        [connectionId]: !state.isPaused[connectionId],
+      },
+    })),
+
+  toggleGlobalPause: () => set((state) => ({ globalPaused: !state.globalPaused })),
+
+  startReplay: async (connectionId) => {
+    try {
+        const range = await App.GetConnectionTimeRange(connectionId);
+        if (range && (range as any).start > 0) {
+            set((state) => ({
+                isReplaying: { ...state.isReplaying, [connectionId]: true },
+                isPaused: { ...state.isPaused, [connectionId]: true }, // Pause live updates
+                replayTimeRange: { ...state.replayTimeRange, [connectionId]: range }
+            }));
+            // Fetch initial slice at the end of the range
+            await get().setReplayTime(connectionId, (range as any).end);
+        }
+    } catch (err) {
+        console.error("Start replay error:", err);
+    }
+  },
+
+  stopReplay: (connectionId) => set((state) => ({
+    isReplaying: { ...state.isReplaying, [connectionId]: false },
+    isPaused: { ...state.isPaused, [connectionId]: false }, // Resume live
+    replayMessages: { ...state.replayMessages, [connectionId]: [] }
+  })),
+
+  setReplayTime: async (connectionId, timestamp) => {
+    try {
+        const history = await App.GetMessagesAtTime(connectionId, timestamp, 200);
+        if (history) {
+            const decoded = history.map((m: any) => ({
+                ...m,
+                payload: decodePayload(m.payload)
+            })).reverse();
+            set((state) => ({
+                replayMessages: { ...state.replayMessages, [connectionId]: decoded }
+            }));
+        }
+    } catch (err) {
+        console.error("Set replay time error:", err);
+    }
+  },
+
+  setStatus: (connectionId, status) =>
+    set((state) => ({
+      statuses: { ...state.statuses, [connectionId]: status },
+    })),
+
+  currentView: "connections",
+  setView: (view) => set({ currentView: view }),
+
+  loadConnections: async () => {
+    const connections = await App.GetConnections();
+    set({ connections });
+  },
+
+  addConnection: async (config) => {
+    const { connections } = get();
+    const updated = [...connections, config];
+    set({ connections: updated as any });
+    await App.SaveConnections(updated as any);
+  },
+
+  updateConnection: async (config) => {
+    const { connections } = get();
+    const updated = connections.map((c) => (c.id === config.id ? config : c));
+    set({ connections: updated as any });
+    await App.SaveConnections(updated as any);
+  },
+
+  deleteConnection: async (id) => {
+    const { connections, activeConnectionId, statuses, disconnect } = get();
+    if (statuses[id] === "CONNECTED") {
+      await disconnect(id);
+    }
+    const updated = connections.filter((c) => c.id !== id);
+    set({
+      connections: updated as any,
+      activeConnectionId: activeConnectionId === id ? null : activeConnectionId,
+    });
+    await App.SaveConnections(updated as any);
+  },
+
+  saveConnections: async () => {
+    await App.SaveConnections(get().connections as any);
+  },
+
+  connect: async (config) => {
+    clearConnectionListeners(config.id);
+
+    const statusUnlisten = EventsOn(`mqtt:status:${config.id}`, (data: any) => {
+      get().setStatus(config.id, data.status);
+    });
+
+    let messageBatch: Message[] = [];
+    const batchInterval = setInterval(() => {
+        if (messageBatch.length > 0) {
+            if (!get().globalPaused && !get().isPaused[config.id]) {
+                get().batchMessages(config.id, messageBatch);
+            }
+            messageBatch = [];
+        }
+    }, 100);
+
+    const messageUnlisten = EventsOn(
+      `mqtt:message:${config.id}`,
+      (msg: any) => {
+        const { connections } = get();
+        const conn = connections.find((c) => c.id === config.id);
+        const sub = conn?.subscriptions?.find((s) => s.topic === msg.topic);
+
+        if (sub && !sub.enabled) return;
+
+        messageBatch.push({
+            ...msg,
+            payload: decodePayload(msg.payload),
+        });
+      },
+    );
+
+    eventUnsubs.set(`status:${config.id}`, statusUnlisten);
+    eventUnsubs.set(`message:${config.id}`, () => {
+        messageUnlisten();
+        clearInterval(batchInterval);
+    });
+
+    const nextConnections = upsertConnection(get().connections, config) as any;
+    set((state) => ({
+      connections: (state.connections.some((item) => item.id === config.id)
+        ? state.connections.map((item) =>
+            item.id === config.id ? config : item,
+          )
+        : [...state.connections, config]) as any,
+      activeConnectionId: config.id,
+      statuses: { ...state.statuses, [config.id]: "CONNECTING" },
+    }));
+
+    try {
+      await App.Connect(config as any);
+
+      // Auto-subscribe to enabled topics
+      if (config.subscriptions) {
+        for (const sub of config.subscriptions) {
+          if (sub.enabled) {
+            try {
+              await App.Subscribe(config.id, sub.topic, sub.qos);
+            } catch (subErr) {
+              console.error(`Auto-subscribe failed for ${sub.topic}:`, subErr);
+            }
+          }
+        }
+      }
+
+      try {
+        await App.SaveConnections(nextConnections as any);
+      } catch (saveErr) {
+        console.error("Save connections error:", saveErr);
+      }
+    } catch (err) {
+      console.error("Connect error:", err);
+      get().setStatus(config.id, "ERROR");
+      clearConnectionListeners(config.id);
+    }
+  },
+
+  disconnect: async (id: string) => {
+    clearConnectionListeners(id);
+    try {
+      await App.Disconnect(id);
+    } finally {
+      get().setStatus(id, "DISCONNECTED");
+    }
+  },
+
+  addSubscription: async (connectionId: string, topic: string, qos: number) => {
+    const { connections } = get();
+    const updated = connections.map((c) => {
+      if (c.id === connectionId) {
+        const subs = c.subscriptions || [];
+        if (subs.some((s) => s.topic === topic)) return c;
+        return {
+          ...c,
+          subscriptions: [...subs, { topic, qos, enabled: true }],
+        };
+      }
+      return c;
+    });
+
+    set({ connections: updated as any });
+    await App.SaveConnections(updated as any);
+
+    if (get().statuses[connectionId] === "CONNECTED") {
+      await App.Subscribe(connectionId, topic, qos);
+    }
+  },
+
+  removeSubscription: async (connectionId: string, topic: string) => {
+    const { connections } = get();
+    const updated = connections.map((c) => {
+      if (c.id === connectionId) {
+        return {
+          ...c,
+          subscriptions: (c.subscriptions || []).filter(
+            (s) => s.topic !== topic,
+          ),
+        };
+      }
+      return c;
+    });
+
+    set({ connections: updated as any });
+    await App.SaveConnections(updated as any);
+
+    if (get().statuses[connectionId] === "CONNECTED") {
+      await App.Unsubscribe(connectionId, topic);
+    }
+  },
+
+  toggleSubscription: async (connectionId: string, topic: string) => {
+    const { connections } = get();
+    let newState = false;
+    let qos = 1;
+    const updated = connections.map((c) => {
+      if (c.id === connectionId) {
+        const subs = (c.subscriptions || []).map((s) => {
+          if (s.topic === topic) {
+            newState = !s.enabled;
+            qos = s.qos;
+            return { ...s, enabled: newState };
+          }
+          return s;
+        });
+        return { ...c, subscriptions: subs };
+      }
+      return c;
+    });
+
+    set({ connections: updated as any });
+    await App.SaveConnections(updated as any);
+
+    if (get().statuses[connectionId] === "CONNECTED") {
+      if (newState) {
+        await App.Subscribe(connectionId, topic, qos);
+      } else {
+        await App.Unsubscribe(connectionId, topic);
+      }
+    }
+  },
+
+  publish: async (
+    id: string,
+    topic: string,
+    payload: string,
+    qos: number,
+    retain: boolean,
+  ) => {
+    await App.Publish(id, topic, payload, qos, retain);
+  },
+
+  loadHistory: async (id: string) => {
+    try {
+      const history = await App.GetMessageHistory(id, 200, 0);
+      if (history) {
+        const messages = history
+          .map((m: any) => ({
+            ...m,
+            payload: decodePayload(m.payload),
+          }))
+          .reverse();
+        set((state) => ({
+          messages: { ...state.messages, [id]: messages },
+        }));
+      }
+    } catch (err) {
+      console.error("Load history error:", err);
+    }
+  },
+
+  exportMessages: async (id: string, format: "csv" | "json") => {
+    await App.ExportMessages(id, format);
+  },
+}));

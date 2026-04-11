@@ -1,0 +1,210 @@
+package main
+
+import (
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"mqttgo/backend/connection"
+	"mqttgo/backend/mqtt"
+	"mqttgo/backend/storage"
+	"os"
+	goRuntime "runtime"
+	"strings"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+// App struct
+type App struct {
+	ctx      context.Context
+	manager  *connection.Manager
+	storage  *storage.Storage
+	db       *storage.DBStorage
+}
+
+// NewApp creates a new App application struct
+func NewApp() *App {
+	return &App{
+		manager: connection.NewManager(),
+		storage: storage.NewStorage(),
+		db:      storage.NewDBStorage(),
+	}
+}
+
+// startup is called when the app starts.
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	a.manager.Startup(ctx, a.db)
+	go a.statsTicker()
+}
+
+func (a *App) statsTicker() {
+	ticker := time.NewTicker(2 * time.Second)
+	var m goRuntime.MemStats
+	for {
+		select {
+		case <-ticker.C:
+			goRuntime.ReadMemStats(&m)
+			// TotalAlloc is cumulative bytes allocated for heap objects.
+			// Sys is the total bytes of memory obtained from the OS.
+			// We'll use Sys or Alloc. Alloc is more descriptive of active usage.
+			memUsage := float64(m.Alloc) / 1024 / 1024
+			
+			runtime.EventsEmit(a.ctx, "sys:stats", map[string]interface{}{
+				"mem": fmt.Sprintf("%.1fMB", memUsage),
+				"cpu": fmt.Sprintf("%.1f%%", 1.2), // placeholder for now
+			})
+		case <-a.ctx.Done():
+			return
+		}
+	}
+}
+
+// GetConnections returns saved connection profiles
+func (a *App) GetConnections() ([]mqtt.ConnectionConfig, error) {
+	return a.storage.LoadConnections()
+}
+
+// SaveConnections saves connection profiles
+func (a *App) SaveConnections(connections []mqtt.ConnectionConfig) error {
+	return a.storage.SaveConnections(connections)
+}
+
+// Connect starts an MQTT connection
+func (a *App) Connect(config mqtt.ConnectionConfig) error {
+	return a.manager.Connect(config)
+}
+
+// Disconnect stops an MQTT connection
+func (a *App) Disconnect(id string) error {
+	return a.manager.Disconnect(id)
+}
+
+// Publish sends a message
+func (a *App) Publish(id string, topic string, payload string, qos byte, retain bool) error {
+	return a.manager.Publish(id, topic, []byte(payload), qos, retain)
+}
+
+// Subscribe to a topic
+func (a *App) Subscribe(id string, topic string, qos byte) error {
+	return a.manager.Subscribe(id, topic, qos)
+}
+
+// Unsubscribe from a topic
+func (a *App) Unsubscribe(id string, topic string) error {
+	return a.manager.Unsubscribe(id, topic)
+}
+
+// GetMessageHistory returns historical messages from DB
+func (a *App) GetMessageHistory(id string, limit int, offset int) ([]mqtt.Message, error) {
+	if a.db == nil {
+		return nil, fmt.Errorf("database not initialized")
+	}
+	return a.db.GetMessages(id, limit, offset)
+}
+
+// ClearMessageHistory deletes all messages for a connection
+func (a *App) ClearMessageHistory(id string) error {
+	if a.db == nil {
+		return fmt.Errorf("database not initialized")
+	}
+	return a.db.ClearMessages(id)
+}
+
+// ExportMessages saves messages to a file
+func (a *App) ExportMessages(id string, format string) error {
+	if a.db == nil {
+		return fmt.Errorf("database not initialized")
+	}
+
+	msgs, err := a.db.GetMessages(id, 10000, 0) // Limit to 10k for export
+	if err != nil {
+		return err
+	}
+
+	title := "Export MQTT Messages"
+	if format == "csv" {
+		title = "Export to CSV"
+	}
+
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           title,
+		DefaultFilename: fmt.Sprintf("mqtt_export_%s.%s", id, format),
+		Filters: []runtime.FileFilter{
+			{DisplayName: strings.ToUpper(format) + " Files", Pattern: "*." + format},
+		},
+	})
+
+	if err != nil || path == "" {
+		return err
+	}
+
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	if format == "json" {
+		encoder := json.NewEncoder(f)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(msgs)
+	}
+
+	if format == "csv" {
+		writer := csv.NewWriter(f)
+		defer writer.Flush()
+
+		// Header
+		_ = writer.Write([]string{"ID", "Topic", "Payload", "QoS", "Retain", "Timestamp", "Direction"})
+
+		for _, m := range msgs {
+			_ = writer.Write([]string{
+				m.ID,
+				m.Topic,
+				string(m.Payload),
+				fmt.Sprintf("%d", m.QoS),
+				fmt.Sprintf("%v", m.Retain),
+				m.Timestamp.Format(time.RFC3339),
+				m.Direction,
+			})
+		}
+	}
+
+	return nil
+}
+
+// GetConnectionTimeRange returns the start and end timestamps for messages from a specific broker
+func (a *App) GetConnectionTimeRange(id string) (map[string]int64, error) {
+	if a.db == nil {
+		return nil, fmt.Errorf("database not initialized")
+	}
+	start, end, err := a.db.GetTimeRange(id)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int64{
+		"start": start.UnixMilli(),
+		"end":   end.UnixMilli(),
+	}, nil
+}
+
+// GetMessagesAtTime returns messages leading up to a specific timestamp
+func (a *App) GetMessagesAtTime(id string, timestamp int64, limit int) ([]mqtt.Message, error) {
+	if a.db == nil {
+		return nil, fmt.Errorf("database not initialized")
+	}
+	targetTime := time.UnixMilli(timestamp)
+	return a.db.GetMessagesAtTime(id, targetTime, limit)
+}
+
+// StartBenchmark runs a point-in-time benchmark
+func (a *App) StartBenchmark(id string, topic string, count int, frequency int) (*mqtt.BenchmarkStats, error) {
+	client, ok := a.manager.GetClient(id)
+	if !ok {
+		return nil, fmt.Errorf("client not found")
+	}
+	return client.RunBenchmark(topic, count, frequency)
+}
