@@ -58,5 +58,8 @@ wails build
 ```
 The optimized executable will be available in `build/bin/`.
 
+## 📄 License
+This project is licensed under the **Apache License 2.0** - see the [LICENSE](LICENSE) file for details.
+
 ---
 Developed with ❤️ by [Eklavya-San](https://github.com/Eklavya-San) for the MQTT community.
