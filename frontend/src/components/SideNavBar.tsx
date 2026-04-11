@@ -34,8 +34,6 @@ const SideNavBar = () => {
             </div>
             
             <div className="mt-auto flex flex-col gap-4 pb-4 items-center">
-                <span className="material-symbols-outlined text-[#424754] hover:text-[#adc6ff] cursor-pointer">settings</span>
-                <span className="material-symbols-outlined text-[#424754] hover:text-[#adc6ff] cursor-pointer">help_outline</span>
             </div>
 
             {isSubModalOpen && activeConnectionId && (
