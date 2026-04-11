@@ -8,6 +8,9 @@ Unlike Electron-based tools like **MQTTX** which often consume 500MB+ of RAM and
 - **Instant Start:** Near-zero startup latency thanks to the native Go backend.
 - **Efficient:** Virtualized rendering ensures smooth scrolling through millions of messages.
 
+## 📸 Preview
+![MQTTGo Professional Main View](screenshots/main_view.png)
+
 ## ✨ Key Features
 
 ### 🛠 Professional Workspace
