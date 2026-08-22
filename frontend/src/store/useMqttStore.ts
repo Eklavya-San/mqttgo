@@ -66,6 +66,9 @@ interface ConnectionState {
   removeSubscription: (connectionId: string, topic: string) => Promise<void>;
   toggleSubscription: (connectionId: string, topic: string) => Promise<void>;
 
+  selectedTopicFilter: string | null;
+  setSelectedTopicFilter: (topic: string | null) => void;
+
   currentView: "connections" | "streams" | "analytics" | "logs" | "global";
   setView: (view: "connections" | "streams" | "analytics" | "logs" | "global") => void;
 }
@@ -139,9 +142,12 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   replayTimeRange: {},
   replayMessages: {},
 
+  selectedTopicFilter: null,
+  setSelectedTopicFilter: (topic) => set({ selectedTopicFilter: topic }),
+
   setConnections: (connections) => set({ connections }),
   setActiveConnection: (id) => {
-    set({ activeConnectionId: id });
+    set({ activeConnectionId: id, selectedTopicFilter: null });
     if (id) {
       get().loadHistory(id);
     }

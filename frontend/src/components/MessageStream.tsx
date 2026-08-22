@@ -27,7 +27,7 @@ const MessageStream = () => {
     const { 
         messages, activeConnectionId, publish, clearMessages, exportMessages, 
         isPaused, togglePause, isReplaying, replayTimeRange, replayMessages,
-        startReplay, stopReplay, setReplayTime 
+        startReplay, stopReplay, setReplayTime, selectedTopicFilter, setSelectedTopicFilter 
     } = useMqttStore();
     const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
     const [filter, setFilter] = useState('');
@@ -51,12 +51,24 @@ const MessageStream = () => {
             ? (replayMessages[activeConnectionId] || [])
             : (messages[activeConnectionId] || []);
 
-        if (!filter) return msgs;
-        return msgs.filter(m => 
-            m.topic.toLowerCase().includes(filter.toLowerCase()) || 
-            m.payload.toLowerCase().includes(filter.toLowerCase())
-        );
-    }, [messages, replayMessages, isReplaying, activeConnectionId, filter]);
+        let result = msgs;
+
+        if (selectedTopicFilter) {
+            result = result.filter(m => 
+                m.topic === selectedTopicFilter || 
+                m.topic.startsWith(selectedTopicFilter + '/')
+            );
+        }
+
+        if (filter) {
+            result = result.filter(m => 
+                m.topic.toLowerCase().includes(filter.toLowerCase()) || 
+                m.payload.toLowerCase().includes(filter.toLowerCase())
+            );
+        }
+
+        return result;
+    }, [messages, replayMessages, isReplaying, activeConnectionId, filter, selectedTopicFilter]);
 
     const handleReplayToggle = async () => {
         if (!activeConnectionId) return;
@@ -129,15 +141,29 @@ const MessageStream = () => {
         <section className="flex-1 flex flex-col bg-surface overflow-hidden">
             {/* Filter Bar */}
             <div className="h-9 px-4 flex items-center justify-between border-b border-outline-variant/5 bg-surface-container-low/50 shrink-0">
-                <div className="flex items-center gap-2 flex-1">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
                     <Search className="w-4 h-4 text-outline shrink-0" />
                     <input 
-                        className="bg-transparent border-none focus:ring-0 text-[11px] font-mono w-full placeholder:text-outline/40 text-on-surface" 
+                        className="bg-transparent border-none focus:ring-0 text-[11px] font-mono flex-1 min-w-[120px] placeholder:text-outline/40 text-on-surface" 
                         placeholder="Search topics or payloads..." 
                         value={filter}
                         onChange={(e) => setFilter(e.target.value)}
                         type="text"
                     />
+                    {selectedTopicFilter && (
+                        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-primary text-[10px] font-mono shrink-0">
+                            <span className="text-[8px] uppercase font-bold text-outline tracking-tight">Topic:</span>
+                            <span className="max-w-[140px] truncate">{selectedTopicFilter}</span>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedTopicFilter(null)}
+                                className="hover:text-primary-fixed-dim font-bold ml-0.5 text-xs"
+                                title="Clear topic filter"
+                            >
+                                ×
+                            </button>
+                        </div>
+                    )}
                 </div>
                 <div className="flex items-center gap-3 ml-4">
                     <button 
