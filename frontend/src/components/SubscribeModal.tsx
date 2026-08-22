@@ -1,4 +1,13 @@
 import React, { useState } from 'react';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 interface SubscribeModalProps {
     onClose: () => void;
@@ -11,34 +20,47 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ onClose, onSave }) => {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onSave(topic, qos);
+        onSave(topic.trim(), qos);
         onClose();
     };
 
     return (
-        <div className="fixed inset-0 bg-surface-container-lowest/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-            <div className="bg-surface-container border border-outline-variant/30 w-full max-w-sm shadow-2xl rounded-sm overflow-hidden flex flex-col">
-                <div className="bg-surface-container-high px-4 py-2 flex justify-between items-center border-b border-outline-variant/20">
-                    <h3 className="text-xs font-black text-tertiary font-headline tracking-widest uppercase">Target Topic Stream</h3>
-                    <button onClick={onClose} className="material-symbols-outlined text-outline hover:text-white transition-colors">close</button>
-                </div>
-                
-                <form onSubmit={handleSubmit} className="p-4 space-y-4">
+        <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="max-w-md">
+                <DialogHeader>
+                    <DialogTitle className="text-tertiary">Target Topic Stream</DialogTitle>
+                    <DialogDescription>
+                        Subscribe to an MQTT topic filter with a selected Quality of Service level.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-outline uppercase tracking-wider">Topic Filter</label>
+                        <label htmlFor="subscribe-topic" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                            Topic Filter
+                        </label>
                         <input 
+                            id="subscribe-topic"
+                            name="topic"
                             className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-tertiary transition-colors" 
                             value={topic} 
                             onChange={(e) => setTopic(e.target.value)} 
-                            placeholder="e.g. factory/line4/#"
+                            placeholder="e.g. factory/line4/#" 
                             required 
                             autoFocus
                         />
+                        <p className="text-[10px] text-outline">
+                            Wildcards: <span className="text-tertiary font-mono font-bold">+</span> (single-level) and <span className="text-tertiary font-mono font-bold">#</span> (multi-level).
+                        </p>
                     </div>
                     
                     <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-outline uppercase tracking-wider">Quality of Service (QoS)</label>
+                        <label htmlFor="subscribe-qos" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                            Quality of Service (QoS)
+                        </label>
                         <select 
+                            id="subscribe-qos"
+                            name="qos"
                             className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-tertiary transition-colors appearance-none" 
                             value={qos} 
                             onChange={(e) => setQos(parseInt(e.target.value))}
@@ -47,26 +69,31 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ onClose, onSave }) => {
                             <option value={1}>1 - Guaranteed (At least once)</option>
                             <option value={2}>2 - Precise (Exactly once)</option>
                         </select>
+                        <p className="text-[10px] text-outline">
+                            {qos === 0 && 'QoS 0: Best-effort message delivery without acknowledgment.'}
+                            {qos === 1 && 'QoS 1: Guaranteed delivery with PUBACK acknowledgment.'}
+                            {qos === 2 && 'QoS 2: Exactly-once delivery via two-phase handshake.'}
+                        </p>
                     </div>
                     
-                    <div className="pt-4 flex justify-end gap-2">
-                        <button 
+                    <DialogFooter className="pt-4 flex justify-end gap-2">
+                        <Button 
                             type="button" 
-                            className="px-4 py-2 text-xs font-bold text-outline hover:text-white transition-colors" 
+                            variant="outline" 
                             onClick={onClose}
                         >
-                            CANCEL
-                        </button>
-                        <button 
+                            Cancel
+                        </Button>
+                        <Button 
                             type="submit" 
-                            className="bg-gradient-to-br from-tertiary to-tertiary-container text-on-tertiary font-bold text-xs px-4 py-2 rounded-sm active:scale-95 transition-all"
+                            className="bg-gradient-to-br from-tertiary to-tertiary-container text-on-tertiary hover:brightness-110 border-0"
                         >
-                            ATTACH STREAM
-                        </button>
-                    </div>
+                            Attach Stream
+                        </Button>
+                    </DialogFooter>
                 </form>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 };
 
