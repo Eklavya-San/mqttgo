@@ -8,6 +8,9 @@ import {
     ContextMenuItem,
     ContextMenuSeparator,
 } from '@/components/ui/context-menu';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
     Search,
@@ -22,6 +25,54 @@ import {
     Radio,
     FileText,
 } from 'lucide-react';
+
+function formatTimestamp(isoString: string): string {
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return isoString || '';
+    const timeStr = d.toLocaleTimeString('en-GB', { hour12: false });
+    const msStr = d.getMilliseconds().toString().padStart(3, '0');
+    return `${timeStr}.${msStr}`;
+}
+
+const SegmentedTopic = ({ topic }: { topic: string }) => {
+    if (!topic) return <span className="font-mono text-xs text-muted-foreground italic">(empty)</span>;
+    const segments = topic.split('/');
+    return (
+        <span className="font-mono text-xs truncate max-w-[420px] inline-flex items-center">
+            {segments.map((seg, idx) => {
+                const isLeaf = idx === segments.length - 1;
+                return (
+                    <React.Fragment key={idx}>
+                        {idx > 0 && (
+                            <span className="text-muted-foreground/30 font-bold mx-0.5 select-none">/</span>
+                        )}
+                        <span className={cn(isLeaf ? "font-semibold text-foreground" : "text-muted-foreground/80")}>
+                            {seg}
+                        </span>
+                    </React.Fragment>
+                );
+            })}
+        </span>
+    );
+};
+
+const DirectionIndicator = ({ direction }: { direction?: 'incoming' | 'outgoing' }) => {
+    const isOut = direction === 'outgoing';
+    if (isOut) {
+        return (
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-blue-400 shrink-0 select-none">
+                <span className="text-[9px] leading-none">▲</span>
+                OUT
+            </span>
+        );
+    }
+    return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-emerald-400 shrink-0 select-none">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            IN
+        </span>
+    );
+};
 
 const MessageStream = () => {
     const { 
@@ -138,78 +189,104 @@ const MessageStream = () => {
     }, [isReplayActive, timeRange]);
 
     return (
-        <section className="flex-1 flex flex-col bg-surface overflow-hidden">
-            {/* Filter Bar */}
-            <div className="h-9 px-4 flex items-center justify-between border-b border-outline-variant/5 bg-surface-container-low/50 shrink-0">
+        <section className="flex-1 flex flex-col bg-background overflow-hidden">
+            {/* Toolbar */}
+            <div className="h-10 px-3 flex items-center justify-between border-b border-border bg-card/40 shrink-0 gap-2">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <Search className="w-4 h-4 text-outline shrink-0" />
-                    <input 
-                        className="bg-transparent border-none focus:ring-0 text-[11px] font-mono flex-1 min-w-[120px] placeholder:text-outline/40 text-on-surface" 
-                        placeholder="Search topics or payloads..." 
-                        value={filter}
-                        onChange={(e) => setFilter(e.target.value)}
-                        type="text"
-                    />
+                    <div className="relative flex-1 max-w-sm flex items-center">
+                        <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
+                        <input 
+                            className="h-7 w-full rounded-md border border-input bg-background/50 pl-8 pr-12 text-xs font-mono placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring focus:bg-background transition-colors" 
+                            placeholder="Search topics or payloads..." 
+                            value={filter}
+                            onChange={(e) => setFilter(e.target.value)}
+                            type="text"
+                        />
+                        <div className="absolute right-2 flex items-center pointer-events-none">
+                            <kbd className="inline-flex h-4 select-none items-center rounded border border-border bg-muted px-1 font-mono text-[9px] font-medium text-muted-foreground">
+                                ⌘K
+                            </kbd>
+                        </div>
+                    </div>
                     {selectedTopicFilter && (
-                        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-primary text-[10px] font-mono shrink-0">
-                            <span className="text-[8px] uppercase font-bold text-outline tracking-tight">Topic:</span>
-                            <span className="max-w-[140px] truncate">{selectedTopicFilter}</span>
+                        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20 text-primary text-[11px] font-mono shrink-0">
+                            <span className="text-[9px] uppercase font-semibold text-muted-foreground">Topic:</span>
+                            <span className="max-w-[140px] truncate font-medium">{selectedTopicFilter}</span>
                             <button
                                 type="button"
                                 onClick={() => setSelectedTopicFilter(null)}
-                                className="hover:text-primary-fixed-dim font-bold ml-0.5 text-xs"
+                                className="hover:text-primary-foreground hover:bg-primary/20 rounded-xs p-0.5 transition-colors cursor-pointer"
                                 title="Clear topic filter"
                             >
-                                ×
+                                <span className="text-xs leading-none">×</span>
                             </button>
                         </div>
                     )}
                 </div>
-                <div className="flex items-center gap-3 ml-4">
-                    <button 
+                <div className="flex items-center gap-1.5 shrink-0">
+                    <Button 
+                        variant="outline"
+                        size="sm"
                         onClick={handleReplayToggle}
-                        className={`text-[10px] font-bold flex items-center gap-1 uppercase tracking-tighter transition-colors cursor-pointer
-                            ${activeConnectionId && isReplaying[activeConnectionId] ? 'text-primary' : 'text-outline hover:text-primary'}
-                        `}
+                        className={cn(
+                            "h-7 px-2.5 text-xs gap-1.5 font-medium border-border",
+                            isReplayActive ? "text-primary border-primary/30 bg-primary/10" : "hover:bg-accent"
+                        )}
                         title="Toggle Timeline Replay"
                     >
                         <History className="w-3.5 h-3.5" />
-                        Timeline
-                    </button>
-                    <button 
+                        <span>Timeline</span>
+                    </Button>
+                    <Button 
+                        variant="outline"
+                        size="sm"
                         onClick={handleExport}
-                        className="text-[10px] font-bold text-outline hover:text-primary flex items-center gap-1 uppercase tracking-tighter transition-colors cursor-pointer"
+                        className="h-7 px-2.5 text-xs gap-1.5 font-medium border-border hover:bg-accent"
                         title="Export to CSV"
                     >
-                        <Download className="w-3.5 h-3.5" /> Export
-                    </button>
-                    <button 
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Export</span>
+                    </Button>
+                    <Button 
+                        variant="outline"
+                        size="sm"
                         onClick={handleTogglePause}
-                        className={`text-[10px] font-bold flex items-center gap-1 uppercase tracking-tighter transition-colors cursor-pointer
-                            ${activeConnectionId && isPaused[activeConnectionId] ? 'text-secondary hover:text-secondary-fixed' : 'text-outline hover:text-primary'}
-                        `}
+                        className={cn(
+                            "h-7 px-2.5 text-xs gap-1.5 font-medium border-border",
+                            activeConnectionId && isPaused[activeConnectionId] ? "text-amber-400 border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20" : "hover:bg-accent"
+                        )}
+                        title={activeConnectionId && isPaused[activeConnectionId] ? "Resume Stream" : "Pause Stream"}
                     >
                         {activeConnectionId && isPaused[activeConnectionId] ? (
-                            <Play className="w-3.5 h-3.5" />
+                            <>
+                                <Play className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>Resume</span>
+                            </>
                         ) : (
-                            <Pause className="w-3.5 h-3.5" />
+                            <>
+                                <Pause className="w-3.5 h-3.5 text-amber-400" />
+                                <span>Pause</span>
+                            </>
                         )}
-                        {activeConnectionId && isPaused[activeConnectionId] ? 'Resume' : 'Pause'}
-                    </button>
-                    <button 
+                    </Button>
+                    <Button 
+                        variant="outline"
+                        size="sm"
                         onClick={handleClear}
-                        className="text-[10px] font-bold text-outline hover:text-tertiary flex items-center gap-1 uppercase tracking-tighter transition-colors cursor-pointer"
+                        className="h-7 px-2.5 text-xs gap-1.5 font-medium border-border hover:bg-accent hover:text-destructive"
+                        title="Clear Messages"
                     >
-                        <Trash2 className="w-3.5 h-3.5" /> Clear
-                    </button>
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Clear</span>
+                    </Button>
                 </div>
             </div>
 
             {/* Timeline Slider Overlay */}
             {isReplayActive && timeRange && (
-                <div className="px-4 py-2 bg-surface-container-low border-b border-outline-variant/10 flex items-center gap-4 shrink-0 animate-in fade-in slide-in-from-top-1 duration-200">
-                    <span className="text-[10px] font-mono text-outline shrink-0">
-                        {new Date(timeRange.start).toLocaleString()}
+                <div className="px-3 py-2 bg-card/80 border-b border-border flex items-center gap-3 shrink-0 animate-in fade-in slide-in-from-top-1 duration-150">
+                    <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                        {new Date(timeRange.start).toLocaleTimeString()}
                     </span>
                     <input 
                         type="range"
@@ -217,33 +294,37 @@ const MessageStream = () => {
                         max={timeRange.end}
                         value={sliderValue}
                         onChange={handleSliderChange}
-                        className="flex-1 h-1 bg-surface-container-highest rounded-lg appearance-none cursor-pointer accent-primary"
+                        className="flex-1 h-1 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
                     />
                     <div className="flex flex-col items-end min-w-[120px]">
                         <span className="text-[10px] font-mono text-primary font-bold">
-                            {new Date(sliderValue).toLocaleString()}
+                            {new Date(sliderValue).toLocaleTimeString()}
                         </span>
-                        <span className="text-[8px] font-bold text-outline uppercase tracking-tighter">REPLAYING HISTORY</span>
+                        <span className="text-[8px] font-mono text-muted-foreground uppercase tracking-wider">REPLAYING HISTORY</span>
                     </div>
                 </div>
             )}
 
-            {/* Message List (Virtualized) */}
-            <div className="flex-1 bg-surface-container-lowest/20">
+            {/* Message List (Virtualized High-Density Log View) */}
+            <div className="flex-1 bg-background overflow-hidden">
                 {activeMessages.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center opacity-30">
-                        <Radio className="w-12 h-12 mb-2 text-outline" />
-                        <span className="text-xs font-bold uppercase tracking-widest text-outline">No Messages Yet</span>
+                    <div className="h-full flex flex-col items-center justify-center p-8 text-center bg-card/10">
+                        <div className="w-12 h-12 bg-muted/20 rounded-xl flex items-center justify-center text-muted-foreground border border-border/50 mb-3">
+                            <Radio className="w-6 h-6" />
+                        </div>
+                        <h3 className="text-xs font-semibold text-foreground mb-1 tracking-tight">No Messages Yet</h3>
+                        <p className="text-[11px] text-muted-foreground max-w-xs leading-relaxed">
+                            Incoming and outgoing MQTT messages for this broker will appear here in real-time.
+                        </p>
                     </div>
                 ) : (
                     <Virtuoso
                         ref={virtuosoRef}
                         data={activeMessages}
                         followOutput="smooth"
-                        initialTopMostItemIndex={activeMessages.length - 1}
+                        initialTopMostItemIndex={activeMessages.length > 0 ? activeMessages.length - 1 : 0}
                         className="h-full"
                         itemContent={(index, msg) => {
-                            const isIncoming = msg.direction === 'incoming';
                             const isSelected = selectedMsgId === msg.id;
                             const currentPayload = formattedMsgs[msg.id] ?? msg.payload;
 
@@ -288,92 +369,101 @@ const MessageStream = () => {
                             return (
                                 <ContextMenu key={msg.id || index}>
                                     <ContextMenuTrigger asChild>
-                                        <div className={`p-2 flex flex-col ${isIncoming ? 'items-start' : 'items-end'}`}>
-                                            <div className={`flex items-center gap-2 mb-1 px-1 ${isIncoming ? 'flex-row' : 'flex-row-reverse'}`}>
-                                                <span className={`text-[9px] font-bold uppercase tracking-tight ${isIncoming ? 'text-primary' : 'text-secondary'}`}>
-                                                    {msg.topic}
+                                        <div 
+                                            onClick={() => setSelectedMsgId(isSelected ? null : msg.id)}
+                                            className={cn(
+                                                "group px-3 py-2 border-b border-border/40 hover:bg-muted/30 transition-colors cursor-pointer text-left select-text",
+                                                isSelected && "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                                            )}
+                                        >
+                                            {/* Header Row: Direction, Topic, QoS/Retain, Timestamp */}
+                                            <div className="flex items-center gap-2 mb-1 min-w-0">
+                                                <DirectionIndicator direction={msg.direction} />
+                                                
+                                                <SegmentedTopic topic={msg.topic} />
+
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    {msg.qos !== undefined && (
+                                                        <Badge variant="outline" className="text-[10px] font-mono font-medium h-4 px-1.5 py-0 text-muted-foreground border-border/50 bg-muted/20">
+                                                            QoS {msg.qos}
+                                                        </Badge>
+                                                    )}
+                                                    {msg.retain && (
+                                                        <Badge variant="outline" className="text-[10px] font-mono font-medium h-4 px-1.5 py-0 text-amber-400/90 border-amber-500/30 bg-amber-500/10">
+                                                            Retain
+                                                        </Badge>
+                                                    )}
+                                                </div>
+
+                                                <span className="text-[11px] font-mono text-muted-foreground whitespace-nowrap ml-auto shrink-0 select-none">
+                                                    {formatTimestamp(msg.timestamp)}
                                                 </span>
-                                                <span className="text-[8px] font-mono text-outline opacity-60">
-                                                    {new Date(msg.timestamp).toLocaleTimeString('en-GB', { hour12: false })}
-                                                </span>
-                                                {msg.qos !== undefined && (
-                                                    <span className="text-[7px] font-mono text-outline-variant bg-surface-container-highest px-1 rounded">
-                                                        Q{msg.qos}
-                                                    </span>
-                                                )}
-                                                {msg.retain && (
-                                                    <span className="text-[7px] font-mono text-tertiary bg-tertiary/10 px-1 rounded">
-                                                        R
-                                                    </span>
-                                                )}
-                                            </div>
-                                            
-                                            <div 
-                                                onClick={() => setSelectedMsgId(isSelected ? null : msg.id)}
-                                                className={`max-w-[85%] p-3 rounded-2xl cursor-pointer transition-all shadow-sm
-                                                    ${isIncoming 
-                                                        ? 'bg-surface-container-high text-on-surface rounded-tl-none border border-outline-variant/10' 
-                                                        : 'bg-primary/10 text-primary rounded-tr-none border border-primary/20'
-                                                    }
-                                                    ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface scale-[1.01] shadow-xl' : 'hover:scale-[1.005]'}
-                                                `}
-                                            >
-                                                <pre className="text-[11px] font-mono whitespace-pre-wrap break-all leading-relaxed select-text">
-                                                    {currentPayload}
-                                                </pre>
                                             </div>
 
+                                            {/* Payload Line */}
+                                            <div className="font-mono text-xs text-foreground/90 bg-muted/20 p-2 rounded-sm border border-border/40 group-hover:border-border/70 transition-colors line-clamp-3 whitespace-pre-wrap break-all leading-relaxed">
+                                                {currentPayload}
+                                            </div>
+
+                                            {/* Inline Action Bar when selected */}
                                             {isSelected && (
-                                                <div className="mt-2 flex gap-1.5 animate-in fade-in slide-in-from-top-1 duration-150">
-                                                    <button 
+                                                <div 
+                                                    className="mt-2 flex items-center gap-1.5 animate-in fade-in slide-in-from-top-1 duration-150"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                >
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
                                                         onClick={handleCopyTopic}
-                                                        className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
-                                                        title="Copy Topic"
+                                                        className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
-                                                        <FileText className="w-3 h-3" /> Topic
-                                                    </button>
-                                                    <button 
+                                                        <FileText className="w-3 h-3 text-muted-foreground" /> Topic
+                                                    </Button>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
                                                         onClick={handleCopyPayload}
-                                                        className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
-                                                        title="Copy Payload"
+                                                        className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
-                                                        <Copy className="w-3 h-3" /> Payload
-                                                    </button>
-                                                    <button 
+                                                        <Copy className="w-3 h-3 text-muted-foreground" /> Payload
+                                                    </Button>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
                                                         onClick={handlePrettify}
-                                                        className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
-                                                        title="Prettify / Revert JSON"
+                                                        className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
-                                                        <Code className="w-3 h-3" /> {formattedMsgs[msg.id] ? 'Revert' : 'Prettify'}
-                                                    </button>
-                                                    <button 
+                                                        <Code className="w-3 h-3 text-muted-foreground" /> {formattedMsgs[msg.id] ? 'Revert' : 'Prettify'}
+                                                    </Button>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
                                                         onClick={handleLoadIntoPublisher}
-                                                        className="text-[9px] font-bold uppercase text-outline hover:text-secondary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
-                                                        title="Load into Publisher"
+                                                        className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
-                                                        <Send className="w-3 h-3" /> To Publisher
-                                                    </button>
+                                                        <Send className="w-3 h-3 text-muted-foreground" /> To Publisher
+                                                    </Button>
                                                 </div>
                                             )}
                                         </div>
                                     </ContextMenuTrigger>
 
-                                    <ContextMenuContent>
+                                    <ContextMenuContent className="w-48">
                                         <ContextMenuItem onClick={handleCopyPayload}>
-                                            <Copy className="w-3.5 h-3.5 text-primary" />
+                                            <Copy className="w-3.5 h-3.5 text-muted-foreground" />
                                             <span>Copy Payload</span>
                                         </ContextMenuItem>
                                         <ContextMenuItem onClick={handleCopyTopic}>
-                                            <FileText className="w-3.5 h-3.5 text-secondary" />
+                                            <FileText className="w-3.5 h-3.5 text-muted-foreground" />
                                             <span>Copy Topic</span>
                                         </ContextMenuItem>
                                         <ContextMenuSeparator />
                                         <ContextMenuItem onClick={handleLoadIntoPublisher}>
-                                            <Send className="w-3.5 h-3.5 text-tertiary" />
+                                            <Send className="w-3.5 h-3.5 text-primary" />
                                             <span>Load into Publisher</span>
                                         </ContextMenuItem>
                                         <ContextMenuItem onClick={handlePrettify}>
-                                            <Code className="w-3.5 h-3.5 text-primary" />
+                                            <Code className="w-3.5 h-3.5 text-emerald-400" />
                                             <span>{formattedMsgs[msg.id] ? 'Revert JSON' : 'Prettify JSON'}</span>
                                         </ContextMenuItem>
                                     </ContextMenuContent>
@@ -385,59 +475,59 @@ const MessageStream = () => {
             </div>
 
             {/* Publisher Area */}
-            <div className="bg-surface-container border-t border-outline-variant/10 p-3 shrink-0 shadow-[0_-4px_12px_rgba(0,0,0,0.1)]">
+            <div className="bg-card border-t border-border p-3 shrink-0">
                 <div className="flex items-center gap-2 mb-2">
-                    <div className="flex-1 flex items-center gap-2 bg-surface-container-lowest rounded px-2 border border-outline-variant/10 focus-within:border-primary/50 transition-colors">
-                        <span className="text-[10px] font-black text-outline uppercase tracking-tighter shrink-0">Topic</span>
+                    <div className="flex-1 flex items-center gap-2 bg-background rounded-md px-2.5 py-1 border border-input focus-within:ring-1 focus-within:ring-ring transition-colors">
+                        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider shrink-0">Topic</span>
                         <input 
-                            className="bg-transparent border-none focus:ring-0 text-[11px] font-mono flex-1 py-1 text-on-surface" 
+                            className="bg-transparent border-none focus:outline-none focus:ring-0 text-xs font-mono flex-1 text-foreground placeholder:text-muted-foreground/50" 
                             placeholder="e.g. sensors/temperature" 
                             value={pubTopic}
                             onChange={(e) => setPubTopic(e.target.value)}
                         />
                     </div>
-                    <div className="flex items-center gap-3 bg-surface-container-lowest rounded px-2 py-1 border border-outline-variant/10">
-                        <div className="flex items-center gap-1.5 border-r border-outline-variant/10 pr-2">
-                            <span className="text-[9px] text-outline uppercase font-bold tracking-tighter">QoS</span>
+                    <div className="flex items-center gap-2 bg-background rounded-md px-2.5 py-1 border border-input">
+                        <div className="flex items-center gap-1.5 border-r border-border pr-2.5">
+                            <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider">QoS</span>
                             <select 
-                                className="bg-transparent border-none focus:ring-0 text-[10px] font-bold p-0 text-primary appearance-none cursor-pointer"
+                                className="bg-transparent border-none focus:outline-none text-xs font-mono font-medium text-primary cursor-pointer p-0"
                                 value={pubQos}
                                 onChange={(e) => setPubQos(parseInt(e.target.value))}
                             >
-                                <option value={0}>0</option>
-                                <option value={1}>1</option>
-                                <option value={2}>2</option>
+                                <option value={0} className="bg-popover text-popover-foreground">0</option>
+                                <option value={1} className="bg-popover text-popover-foreground">1</option>
+                                <option value={2} className="bg-popover text-popover-foreground">2</option>
                             </select>
                         </div>
-                        <label className="flex items-center gap-1.5 cursor-pointer group">
+                        <label className="flex items-center gap-1.5 cursor-pointer select-none">
                             <input 
                                 type="checkbox" 
-                                className="rounded-sm border-outline-variant/40 bg-surface-container-lowest text-primary focus:ring-0 w-3 h-3 cursor-pointer"
+                                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-1 focus:ring-ring cursor-pointer"
                                 checked={pubRetain}
                                 onChange={(e) => setPubRetain(e.target.checked)}
                             />
-                            <span className="text-[9px] text-outline uppercase font-bold tracking-tighter group-hover:text-primary transition-colors">Retain</span>
+                            <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">Retain</span>
                         </label>
                     </div>
                 </div>
                 
-                <div className="flex gap-2 h-24">
-                    <div className="flex-1 relative group">
+                <div className="flex gap-2">
+                    <div className="flex-1">
                         <textarea 
-                            className="w-full h-full bg-surface-container-lowest border border-outline-variant/10 rounded-lg p-3 text-[11px] font-mono focus:border-primary/50 focus:ring-0 resize-none text-on-surface leading-normal placeholder:text-outline/30" 
+                            className="w-full h-20 bg-background border border-input rounded-md p-2.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-ring resize-none text-foreground placeholder:text-muted-foreground/50 leading-relaxed" 
                             placeholder='Enter payload (JSON or Text)...'
                             value={pubPayload}
                             onChange={(e) => setPubPayload(e.target.value)}
                         />
                     </div>
-                    <button 
+                    <Button 
                         onClick={handlePublish}
                         disabled={!pubTopic || !pubPayload}
-                        className="bg-gradient-to-br from-primary to-primary-container text-on-primary w-24 rounded-lg font-black flex flex-col items-center justify-center gap-1 active:scale-95 hover:brightness-110 transition-all shadow-lg shadow-primary/10 disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
+                        className="w-24 h-20 rounded-md font-sans font-semibold flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm"
                     >
-                        <Send className="w-5 h-5" />
-                        <span className="text-[9px] tracking-widest uppercase">Publish</span>
-                    </button>
+                        <Send className="w-4 h-4" />
+                        <span className="text-[10px] tracking-wider uppercase font-bold">Publish</span>
+                    </Button>
                 </div>
             </div>
         </section>

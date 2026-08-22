@@ -8,6 +8,9 @@ import {
     ContextMenuItem,
     ContextMenuSeparator,
 } from '@/components/ui/context-menu';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
     Search,
@@ -20,6 +23,54 @@ import {
     Radio,
     FileText,
 } from 'lucide-react';
+
+function formatTimestamp(isoString: string): string {
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return isoString || '';
+    const timeStr = d.toLocaleTimeString('en-GB', { hour12: false });
+    const msStr = d.getMilliseconds().toString().padStart(3, '0');
+    return `${timeStr}.${msStr}`;
+}
+
+const SegmentedTopic = ({ topic }: { topic: string }) => {
+    if (!topic) return <span className="font-mono text-xs text-muted-foreground italic">(empty)</span>;
+    const segments = topic.split('/');
+    return (
+        <span className="font-mono text-xs truncate max-w-[420px] inline-flex items-center">
+            {segments.map((seg, idx) => {
+                const isLeaf = idx === segments.length - 1;
+                return (
+                    <React.Fragment key={idx}>
+                        {idx > 0 && (
+                            <span className="text-muted-foreground/30 font-bold mx-0.5 select-none">/</span>
+                        )}
+                        <span className={cn(isLeaf ? "font-semibold text-foreground" : "text-muted-foreground/80")}>
+                            {seg}
+                        </span>
+                    </React.Fragment>
+                );
+            })}
+        </span>
+    );
+};
+
+const DirectionIndicator = ({ direction }: { direction?: 'incoming' | 'outgoing' }) => {
+    const isOut = direction === 'outgoing';
+    if (isOut) {
+        return (
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-blue-400 shrink-0 select-none">
+                <span className="text-[9px] leading-none">▲</span>
+                OUT
+            </span>
+        );
+    }
+    return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-emerald-400 shrink-0 select-none">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            IN
+        </span>
+    );
+};
 
 const GlobalStream = () => {
     const { messages, connections, clearMessages, globalPaused, toggleGlobalPause, setActiveConnection, setView } = useMqttStore();
@@ -60,71 +111,94 @@ const GlobalStream = () => {
     };
 
     return (
-        <section className="flex-1 flex flex-col bg-surface overflow-hidden">
+        <section className="flex-1 flex flex-col bg-background overflow-hidden">
             {/* Header */}
-            <header className="h-12 border-b border-outline-variant/10 bg-surface-container-high/30 flex items-center justify-between px-4 shrink-0">
-                <div className="flex items-center gap-3">
-                    <Radio className="w-4 h-4 text-primary" />
-                    <span className="text-xs font-black text-on-surface uppercase tracking-tight">Global Multi-Broker Stream</span>
+            <header className="h-12 border-b border-border bg-card/60 px-4 flex items-center justify-between shrink-0 select-none">
+                <div className="flex items-center gap-3 min-w-0">
+                    <Radio className="w-4 h-4 text-primary shrink-0" />
+                    <div className="flex items-center gap-2">
+                        <h1 className="text-xs font-semibold text-foreground tracking-tight">Global Multi-Broker Stream</h1>
+                        <Badge variant="outline" className="font-mono text-[10px] h-5 px-2 font-medium bg-muted/20 border-border text-muted-foreground">
+                            {connections.length} {connections.length === 1 ? 'Broker' : 'Brokers'} Configured
+                        </Badge>
+                    </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    <button 
+                    <Button 
+                        size="sm"
+                        variant="outline"
                         onClick={handleToggleGlobalPause}
-                        className={`px-3 py-1 rounded text-[10px] font-bold uppercase transition-all flex items-center gap-1.5 border cursor-pointer
-                            ${globalPaused 
-                                ? 'bg-secondary/10 text-secondary border-secondary/20 hover:bg-secondary/20' 
-                                : 'bg-tertiary/10 text-tertiary border-tertiary/20 hover:bg-tertiary/20'
-                            }
-                        `}
+                        className={cn(
+                            "h-7 px-2.5 text-xs gap-1.5 font-medium border-border",
+                            globalPaused ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20" : "hover:bg-accent"
+                        )}
                     >
                         {globalPaused ? (
-                            <Play className="w-3.5 h-3.5" />
+                            <>
+                                <Play className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>Resume All</span>
+                            </>
                         ) : (
-                            <Pause className="w-3.5 h-3.5" />
+                            <>
+                                <Pause className="w-3.5 h-3.5 text-amber-400" />
+                                <span>Pause Global</span>
+                            </>
                         )}
-                        {globalPaused ? 'Resume All' : 'Pause Global'}
-                    </button>
+                    </Button>
                 </div>
             </header>
 
-            {/* Filter Bar */}
-            <div className="h-9 px-4 flex items-center justify-between border-b border-outline-variant/5 bg-surface-container-low/50 shrink-0">
-                <div className="flex items-center gap-2 flex-1">
-                    <Search className="w-4 h-4 text-outline shrink-0" />
+            {/* Filter Bar / Toolbar */}
+            <div className="h-10 px-3 flex items-center justify-between border-b border-border bg-card/40 shrink-0 gap-2">
+                <div className="relative flex-1 max-w-md flex items-center">
+                    <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
                     <input 
-                        className="bg-transparent border-none focus:ring-0 text-[11px] font-mono w-full placeholder:text-outline/40 text-on-surface" 
+                        className="h-7 w-full rounded-md border border-input bg-background/50 pl-8 pr-12 text-xs font-mono placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring focus:bg-background transition-colors" 
                         placeholder="Search across all brokers, topics, or payloads..." 
                         value={filter}
                         onChange={(e) => setFilter(e.target.value)}
                         type="text"
                     />
+                    <div className="absolute right-2 flex items-center pointer-events-none">
+                        <kbd className="inline-flex h-4 select-none items-center rounded border border-border bg-muted px-1 font-mono text-[9px] font-medium text-muted-foreground">
+                            ⌘K
+                        </kbd>
+                    </div>
                 </div>
-                <div className="flex items-center gap-3 ml-4">
-                    <button 
+                <div className="flex items-center gap-2 shrink-0">
+                    <Button 
+                        variant="outline"
+                        size="sm"
                         onClick={handleClearAll}
-                        className="text-[10px] font-bold text-outline hover:text-tertiary flex items-center gap-1 uppercase tracking-tighter transition-colors cursor-pointer"
+                        className="h-7 px-2.5 text-xs gap-1.5 font-medium border-border hover:bg-accent hover:text-destructive"
+                        title="Clear all messages"
                     >
-                        <Trash2 className="w-3.5 h-3.5" /> Clear All
-                    </button>
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Clear All</span>
+                    </Button>
                 </div>
             </div>
 
-            {/* Message List (Virtualized) */}
-            <div className="flex-1 bg-surface-container-lowest/20">
+            {/* Message List (Virtualized High-Density Log View) */}
+            <div className="flex-1 bg-background overflow-hidden">
                 {allMessages.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center opacity-30">
-                        <Radio className="w-12 h-12 mb-2 text-outline" />
-                        <span className="text-xs font-bold uppercase tracking-widest text-outline">No Global Activity Yet</span>
+                    <div className="h-full flex flex-col items-center justify-center p-8 text-center bg-card/10">
+                        <div className="w-12 h-12 bg-muted/20 rounded-xl flex items-center justify-center text-muted-foreground border border-border/50 mb-3">
+                            <Radio className="w-6 h-6" />
+                        </div>
+                        <h3 className="text-xs font-semibold text-foreground mb-1 tracking-tight">No Global Activity Yet</h3>
+                        <p className="text-[11px] text-muted-foreground max-w-xs leading-relaxed">
+                            Messages across all connected brokers will appear here in chronological order.
+                        </p>
                     </div>
                 ) : (
                     <Virtuoso
                         ref={virtuosoRef}
                         data={allMessages}
                         followOutput="smooth"
-                        initialTopMostItemIndex={allMessages.length - 1}
+                        initialTopMostItemIndex={allMessages.length > 0 ? allMessages.length - 1 : 0}
                         className="h-full"
                         itemContent={(index, msg: any) => {
-                            const isIncoming = msg.direction === 'incoming';
                             const isSelected = selectedMsgId === msg.id;
                             const currentPayload = formattedMsgs[msg.id] ?? msg.payload;
 
@@ -169,85 +243,105 @@ const GlobalStream = () => {
                             return (
                                 <ContextMenu key={msg.id || index}>
                                     <ContextMenuTrigger asChild>
-                                        <div className={`p-2 flex flex-col ${isIncoming ? 'items-start' : 'items-end'}`}>
-                                            <div className={`flex items-center gap-2 mb-1 px-1 ${isIncoming ? 'flex-row' : 'flex-row-reverse'}`}>
-                                                <span className="text-[8px] bg-surface-container-highest text-outline px-1.5 py-0.5 rounded font-bold uppercase tracking-tighter border border-outline-variant/20">
+                                        <div 
+                                            onClick={() => setSelectedMsgId(isSelected ? null : msg.id)}
+                                            className={cn(
+                                                "group px-3 py-2 border-b border-border/40 hover:bg-muted/30 transition-colors cursor-pointer text-left select-text",
+                                                isSelected && "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                                            )}
+                                        >
+                                            {/* Header Row: Broker Badge, Direction, Topic, QoS/Retain, Timestamp */}
+                                            <div className="flex items-center gap-2 mb-1 min-w-0">
+                                                <Badge variant="outline" className="text-[10px] font-mono font-medium h-4 px-1.5 py-0 text-primary border-primary/30 bg-primary/10 max-w-[130px] truncate shrink-0">
                                                     {msg.connName}
+                                                </Badge>
+
+                                                <DirectionIndicator direction={msg.direction} />
+                                                
+                                                <SegmentedTopic topic={msg.topic} />
+
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    {msg.qos !== undefined && (
+                                                        <Badge variant="outline" className="text-[10px] font-mono font-medium h-4 px-1.5 py-0 text-muted-foreground border-border/50 bg-muted/20">
+                                                            QoS {msg.qos}
+                                                        </Badge>
+                                                    )}
+                                                    {msg.retain && (
+                                                        <Badge variant="outline" className="text-[10px] font-mono font-medium h-4 px-1.5 py-0 text-amber-400/90 border-amber-500/30 bg-amber-500/10">
+                                                            Retain
+                                                        </Badge>
+                                                    )}
+                                                </div>
+
+                                                <span className="text-[11px] font-mono text-muted-foreground whitespace-nowrap ml-auto shrink-0 select-none">
+                                                    {formatTimestamp(msg.timestamp)}
                                                 </span>
-                                                <span className={`text-[9px] font-bold uppercase tracking-tight ${isIncoming ? 'text-primary' : 'text-secondary'}`}>
-                                                    {msg.topic}
-                                                </span>
-                                                <span className="text-[8px] font-mono text-outline opacity-60">
-                                                    {new Date(msg.timestamp).toLocaleTimeString('en-GB', { hour12: false })}
-                                                </span>
-                                            </div>
-                                            
-                                            <div 
-                                                onClick={() => setSelectedMsgId(isSelected ? null : msg.id)}
-                                                className={`max-w-[85%] p-3 rounded-2xl cursor-pointer transition-all shadow-sm
-                                                    ${isIncoming 
-                                                        ? 'bg-surface-container-high text-on-surface rounded-tl-none border border-outline-variant/10' 
-                                                        : 'bg-primary/10 text-primary rounded-tr-none border border-primary/20'
-                                                    }
-                                                    ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface scale-[1.01] shadow-xl' : 'hover:scale-[1.005]'}
-                                                `}
-                                            >
-                                                <pre className="text-[11px] font-mono whitespace-pre-wrap break-all leading-relaxed select-text">
-                                                    {currentPayload}
-                                                </pre>
                                             </div>
 
+                                            {/* Payload Line */}
+                                            <div className="font-mono text-xs text-foreground/90 bg-muted/20 p-2 rounded-sm border border-border/40 group-hover:border-border/70 transition-colors line-clamp-3 whitespace-pre-wrap break-all leading-relaxed">
+                                                {currentPayload}
+                                            </div>
+
+                                            {/* Inline Action Bar when selected */}
                                             {isSelected && (
-                                                <div className="mt-2 flex gap-1.5 animate-in fade-in slide-in-from-top-1 duration-150">
-                                                    <button 
+                                                <div 
+                                                    className="mt-2 flex items-center gap-1.5 animate-in fade-in slide-in-from-top-1 duration-150"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                >
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
                                                         onClick={handleCopyTopic}
-                                                        className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
-                                                        title="Copy Topic"
+                                                        className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
-                                                        <FileText className="w-3 h-3" /> Topic
-                                                    </button>
-                                                    <button 
+                                                        <FileText className="w-3 h-3 text-muted-foreground" /> Topic
+                                                    </Button>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
                                                         onClick={handleCopyPayload}
-                                                        className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
-                                                        title="Copy Payload"
+                                                        className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
-                                                        <Copy className="w-3 h-3" /> Payload
-                                                    </button>
-                                                    <button 
+                                                        <Copy className="w-3 h-3 text-muted-foreground" /> Payload
+                                                    </Button>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
                                                         onClick={handlePrettify}
-                                                        className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
-                                                        title="Prettify / Revert JSON"
+                                                        className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
-                                                        <Code className="w-3 h-3" /> {formattedMsgs[msg.id] ? 'Revert' : 'Prettify'}
-                                                    </button>
-                                                    <button 
+                                                        <Code className="w-3 h-3 text-muted-foreground" /> {formattedMsgs[msg.id] ? 'Revert' : 'Prettify'}
+                                                    </Button>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
                                                         onClick={handleLoadIntoPublisher}
-                                                        className="text-[9px] font-bold uppercase text-outline hover:text-secondary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
-                                                        title="Go to Publisher"
+                                                        className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
-                                                        <Send className="w-3 h-3" /> Publisher
-                                                    </button>
+                                                        <Send className="w-3 h-3 text-muted-foreground" /> Go to Broker
+                                                    </Button>
                                                 </div>
                                             )}
                                         </div>
                                     </ContextMenuTrigger>
 
-                                    <ContextMenuContent>
+                                    <ContextMenuContent className="w-48">
                                         <ContextMenuItem onClick={handleCopyPayload}>
-                                            <Copy className="w-3.5 h-3.5 text-primary" />
+                                            <Copy className="w-3.5 h-3.5 text-muted-foreground" />
                                             <span>Copy Payload</span>
                                         </ContextMenuItem>
                                         <ContextMenuItem onClick={handleCopyTopic}>
-                                            <FileText className="w-3.5 h-3.5 text-secondary" />
+                                            <FileText className="w-3.5 h-3.5 text-muted-foreground" />
                                             <span>Copy Topic</span>
                                         </ContextMenuItem>
                                         <ContextMenuSeparator />
                                         <ContextMenuItem onClick={handleLoadIntoPublisher}>
-                                            <Send className="w-3.5 h-3.5 text-tertiary" />
-                                            <span>Load into Publisher</span>
+                                            <Send className="w-3.5 h-3.5 text-primary" />
+                                            <span>Switch to Broker</span>
                                         </ContextMenuItem>
                                         <ContextMenuItem onClick={handlePrettify}>
-                                            <Code className="w-3.5 h-3.5 text-primary" />
+                                            <Code className="w-3.5 h-3.5 text-emerald-400" />
                                             <span>{formattedMsgs[msg.id] ? 'Revert JSON' : 'Prettify JSON'}</span>
                                         </ContextMenuItem>
                                     </ContextMenuContent>
