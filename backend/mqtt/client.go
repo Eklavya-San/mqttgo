@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 
@@ -51,7 +52,7 @@ func (c *MqttClient) emitMessage(msg *Message) {
 }
 
 func (c *MqttClient) dial() (net.Conn, error) {
-	address := fmt.Sprintf("%s:%d", c.Config.Host, c.Config.Port)
+	address := net.JoinHostPort(c.Config.Host, strconv.Itoa(c.Config.Port))
 
 	if c.Config.Protocol == "tls" || c.Config.Protocol == "wss" {
 		tlsConfig := &tls.Config{
