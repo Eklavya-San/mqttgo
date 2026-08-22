@@ -8,6 +8,8 @@ import MessageStream from './components/MessageStream';
 import MetricsGrid from './components/MetricsGrid';
 import StreamView from './components/StreamView';
 import GlobalStream from './components/GlobalStream';
+import CommandMenu from './components/CommandMenu';
+import ConnectionModal from './components/ConnectionModal';
 import { EventsOn } from '../wailsjs/runtime/runtime';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
@@ -16,9 +18,10 @@ import { Network, Power, Play, Settings, Activity, Cpu, HardDrive } from 'lucide
 import { Toaster } from 'sonner';
 
 function App() {
-    const { loadConnections, currentView, activeConnectionId, connections, statuses, disconnect, connect } = useMqttStore();
+    const { loadConnections, currentView, activeConnectionId, connections, statuses, disconnect, connect, addConnection } = useMqttStore();
     const [sysStats, setSysStats] = useState({ cpu: '0.0%', mem: '0MB' });
     const [appVersion, setAppVersion] = useState('0.0.0');
+    const [isAddBrokerModalOpen, setIsAddBrokerModalOpen] = useState(false);
 
     useEffect(() => {
         loadConnections();
@@ -152,6 +155,13 @@ function App() {
                     </div>
                 </footer>
             </div>
+            <CommandMenu onOpenAddBroker={() => setIsAddBrokerModalOpen(true)} />
+            {isAddBrokerModalOpen && (
+                <ConnectionModal 
+                    onClose={() => setIsAddBrokerModalOpen(false)} 
+                    onSave={(config) => addConnection(config)} 
+                />
+            )}
             <Toaster theme="dark" position="bottom-right" richColors />
         </TooltipProvider>
     );
