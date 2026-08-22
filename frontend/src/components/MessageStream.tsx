@@ -27,6 +27,7 @@ import {
     ExternalLink,
 } from 'lucide-react';
 import MessageDetailSheet from './MessageDetailSheet';
+import PublisherDrawer, { PublisherDrawerRef } from './PublisherDrawer';
 
 function formatTimestamp(isoString: string): string {
     const d = new Date(isoString);
@@ -87,12 +88,7 @@ const MessageStream = () => {
     const [filter, setFilter] = useState('');
     const [formattedMsgs, setFormattedMsgs] = useState<Record<string, string>>({});
     const virtuosoRef = useRef<any>(null);
-
-    // Publisher State
-    const [pubTopic, setPubTopic] = useState('test/topic');
-    const [pubPayload, setPubPayload] = useState('{"status": "ok"}');
-    const [pubQos, setPubQos] = useState(1);
-    const [pubRetain, setPubRetain] = useState(false);
+    const publisherRef = useRef<PublisherDrawerRef>(null);
 
     // Replay Slider State
     const [sliderValue, setSliderValue] = useState(0);
@@ -145,14 +141,9 @@ const MessageStream = () => {
         }
     };
 
-    const handlePublish = async () => {
-        if (!activeConnectionId || !pubTopic || !pubPayload) return;
-        try {
-            await publish(activeConnectionId, pubTopic, pubPayload, pubQos, pubRetain);
-            toast.success(`Published message to ${pubTopic}`);
-        } catch (err: any) {
-            toast.error(`Publish failed: ${err?.message || err}`);
-        }
+    const handleLoadIntoPublisher = (topic: string, payload: string, qos: number = 0, retain: boolean = false) => {
+        publisherRef.current?.loadMessage({ topic, payload, qos, retain });
+        toast.info("Loaded into publisher");
     };
 
     const handleExport = async () => {
@@ -341,12 +332,6 @@ const MessageStream = () => {
                                 toast.success("Topic copied");
                             };
 
-                            const handleLoadIntoPublisher = () => {
-                                setPubTopic(msg.topic);
-                                setPubPayload(currentPayload);
-                                toast.info("Loaded into publisher");
-                            };
-
                             const handlePrettify = () => {
                                 try {
                                     const parsed = JSON.parse(msg.payload);
@@ -452,7 +437,7 @@ const MessageStream = () => {
                                                     <Button 
                                                         variant="outline" 
                                                         size="sm" 
-                                                        onClick={handleLoadIntoPublisher}
+                                                        onClick={() => handleLoadIntoPublisher(msg.topic, currentPayload, msg.qos, msg.retain)}
                                                         className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
                                                         <Send className="w-3 h-3 text-muted-foreground" /> To Publisher
@@ -477,7 +462,7 @@ const MessageStream = () => {
                                             <span>Copy Topic</span>
                                         </ContextMenuItem>
                                         <ContextMenuSeparator />
-                                        <ContextMenuItem onClick={handleLoadIntoPublisher}>
+                                        <ContextMenuItem onClick={() => handleLoadIntoPublisher(msg.topic, currentPayload, msg.qos, msg.retain)}>
                                             <Send className="w-3.5 h-3.5 text-primary" />
                                             <span>Load into Publisher</span>
                                         </ContextMenuItem>
@@ -493,62 +478,8 @@ const MessageStream = () => {
                 )}
             </div>
 
-            {/* Publisher Area */}
-            <div className="bg-card border-t border-border p-3 shrink-0">
-                <div className="flex items-center gap-2 mb-2">
-                    <div className="flex-1 flex items-center gap-2 bg-background rounded-md px-2.5 py-1 border border-input focus-within:ring-1 focus-within:ring-ring transition-colors">
-                        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider shrink-0">Topic</span>
-                        <input 
-                            className="bg-transparent border-none focus:outline-none focus:ring-0 text-xs font-mono flex-1 text-foreground placeholder:text-muted-foreground/50" 
-                            placeholder="e.g. sensors/temperature" 
-                            value={pubTopic}
-                            onChange={(e) => setPubTopic(e.target.value)}
-                        />
-                    </div>
-                    <div className="flex items-center gap-2 bg-background rounded-md px-2.5 py-1 border border-input">
-                        <div className="flex items-center gap-1.5 border-r border-border pr-2.5">
-                            <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider">QoS</span>
-                            <select 
-                                className="bg-transparent border-none focus:outline-none text-xs font-mono font-medium text-primary cursor-pointer p-0"
-                                value={pubQos}
-                                onChange={(e) => setPubQos(parseInt(e.target.value))}
-                            >
-                                <option value={0} className="bg-popover text-popover-foreground">0</option>
-                                <option value={1} className="bg-popover text-popover-foreground">1</option>
-                                <option value={2} className="bg-popover text-popover-foreground">2</option>
-                            </select>
-                        </div>
-                        <label className="flex items-center gap-1.5 cursor-pointer select-none">
-                            <input 
-                                type="checkbox" 
-                                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-1 focus:ring-ring cursor-pointer"
-                                checked={pubRetain}
-                                onChange={(e) => setPubRetain(e.target.checked)}
-                            />
-                            <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">Retain</span>
-                        </label>
-                    </div>
-                </div>
-                
-                <div className="flex gap-2">
-                    <div className="flex-1">
-                        <textarea 
-                            className="w-full h-20 bg-background border border-input rounded-md p-2.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-ring resize-none text-foreground placeholder:text-muted-foreground/50 leading-relaxed" 
-                            placeholder='Enter payload (JSON or Text)...'
-                            value={pubPayload}
-                            onChange={(e) => setPubPayload(e.target.value)}
-                        />
-                    </div>
-                    <Button 
-                        onClick={handlePublish}
-                        disabled={!pubTopic || !pubPayload}
-                        className="w-24 h-20 rounded-md font-sans font-semibold flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm"
-                    >
-                        <Send className="w-4 h-4" />
-                        <span className="text-[10px] tracking-wider uppercase font-bold">Publish</span>
-                    </Button>
-                </div>
-            </div>
+            {/* Publisher Drawer */}
+            <PublisherDrawer ref={publisherRef} />
 
             {/* Message Detail Sheet */}
             <MessageDetailSheet
@@ -556,8 +487,7 @@ const MessageStream = () => {
                 onOpenChange={(open) => !open && setInspectingMsg(null)}
                 message={inspectingMsg}
                 onLoadIntoPublisher={(topic, payload) => {
-                    setPubTopic(topic);
-                    setPubPayload(payload);
+                    handleLoadIntoPublisher(topic, payload, inspectingMsg?.qos, inspectingMsg?.retain);
                 }}
             />
         </section>
