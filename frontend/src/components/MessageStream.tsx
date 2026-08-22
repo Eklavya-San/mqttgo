@@ -25,7 +25,11 @@ import {
     Radio,
     FileText,
     ExternalLink,
+    HelpCircle,
+    X,
 } from 'lucide-react';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { parseFilterQuery, matchesFilter, removeTokenFromQuery } from '@/lib/filterQuery';
 import MessageDetailSheet from './MessageDetailSheet';
 import PublisherDrawer, { PublisherDrawerRef } from './PublisherDrawer';
 
@@ -81,17 +85,19 @@ const MessageStream = () => {
     const { 
         messages, activeConnectionId, publish, clearMessages, exportMessages, 
         isPaused, togglePause, isReplaying, replayTimeRange, replayMessages,
-        startReplay, stopReplay, setReplayTime, selectedTopicFilter, setSelectedTopicFilter 
+        startReplay, stopReplay, setReplayTime, selectedTopicFilter, setSelectedTopicFilter,
+        searchFilter, setSearchFilter
     } = useMqttStore();
     const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
     const [inspectingMsg, setInspectingMsg] = useState<any | null>(null);
-    const [filter, setFilter] = useState('');
     const [formattedMsgs, setFormattedMsgs] = useState<Record<string, string>>({});
     const virtuosoRef = useRef<any>(null);
     const publisherRef = useRef<PublisherDrawerRef>(null);
 
     // Replay Slider State
     const [sliderValue, setSliderValue] = useState(0);
+
+    const parsedFilter = useMemo(() => parseFilterQuery(searchFilter), [searchFilter]);
 
     const activeMessages = useMemo(() => {
         if (!activeConnectionId) return [];
@@ -110,15 +116,12 @@ const MessageStream = () => {
             );
         }
 
-        if (filter) {
-            result = result.filter(m => 
-                m.topic.toLowerCase().includes(filter.toLowerCase()) || 
-                m.payload.toLowerCase().includes(filter.toLowerCase())
-            );
+        if (!parsedFilter.isEmpty) {
+            result = result.filter(m => matchesFilter(m, parsedFilter));
         }
 
         return result;
-    }, [messages, replayMessages, isReplaying, activeConnectionId, filter, selectedTopicFilter]);
+    }, [messages, replayMessages, isReplaying, activeConnectionId, parsedFilter, selectedTopicFilter]);
 
     const handleReplayToggle = async () => {
         if (!activeConnectionId) return;
@@ -190,18 +193,82 @@ const MessageStream = () => {
                     <div className="relative flex-1 max-w-sm flex items-center">
                         <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
                         <input 
-                            className="h-7 w-full rounded-md border border-input bg-background/50 pl-8 pr-12 text-xs font-mono placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring focus:bg-background transition-colors" 
-                            placeholder="Search topics or payloads..." 
-                            value={filter}
-                            onChange={(e) => setFilter(e.target.value)}
+                            className="h-7 w-full rounded-md border border-input bg-background/50 pl-8 pr-16 text-xs font-mono placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring focus:bg-background transition-colors" 
+                            placeholder="Filter (e.g. topic: qos: dir:)..." 
+                            value={searchFilter}
+                            onChange={(e) => setSearchFilter(e.target.value)}
                             type="text"
                         />
-                        <div className="absolute right-2 flex items-center pointer-events-none">
-                            <kbd className="inline-flex h-4 select-none items-center rounded border border-border bg-muted px-1 font-mono text-[9px] font-medium text-muted-foreground">
+                        <div className="absolute right-1.5 flex items-center gap-1">
+                            {searchFilter && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchFilter('')}
+                                    className="h-4 w-4 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                                    title="Clear search"
+                                >
+                                    <X className="w-3 h-3" />
+                                </button>
+                            )}
+                            <kbd className="inline-flex h-4 select-none items-center rounded border border-border bg-muted px-1 font-mono text-[9px] font-medium text-muted-foreground pointer-events-none">
                                 ⌘K
                             </kbd>
                         </div>
                     </div>
+
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <button
+                                type="button"
+                                className="h-7 px-2 text-[10px] font-mono font-medium rounded-md border border-border/70 bg-card/60 hover:bg-accent text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
+                                aria-label="Search syntax helper"
+                            >
+                                <HelpCircle className="w-3.5 h-3.5 text-primary" />
+                                <span className="hidden sm:inline">Syntax</span>
+                            </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" align="start" className="p-2.5 max-w-xs space-y-1.5 bg-popover text-popover-foreground border border-border shadow-md rounded-md z-50">
+                            <div className="font-semibold text-[11px] text-foreground border-b border-border pb-1">Power Search Syntax</div>
+                            <div className="grid grid-cols-[60px_1fr] gap-x-2 gap-y-1 text-[10px] font-mono">
+                                <span className="text-primary font-bold">topic:</span>
+                                <span className="text-muted-foreground">e.g. topic:sensors/</span>
+                                <span className="text-primary font-bold">payload:</span>
+                                <span className="text-muted-foreground">e.g. payload:ACTIVE</span>
+                                <span className="text-primary font-bold">qos:</span>
+                                <span className="text-muted-foreground">e.g. qos:0 | qos:1 | qos:2</span>
+                                <span className="text-primary font-bold">dir:</span>
+                                <span className="text-muted-foreground">e.g. dir:in | dir:out</span>
+                                <span className="text-primary font-bold">retain:</span>
+                                <span className="text-muted-foreground">e.g. retain:true | retain:false</span>
+                            </div>
+                            <div className="text-[9px] text-muted-foreground pt-1 border-t border-border/50">
+                                Plain text searches topic & payload.
+                            </div>
+                        </TooltipContent>
+                    </Tooltip>
+
+                    {parsedFilter.tokens.filter(t => t.type !== 'text').length > 0 && (
+                        <div className="flex items-center gap-1 shrink-0 overflow-x-auto py-0.5 max-w-[260px]">
+                            {parsedFilter.tokens.filter(t => t.type !== 'text').map((t, idx) => (
+                                <span
+                                    key={idx}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/10 border border-primary/20 text-primary text-[10px] font-mono shrink-0"
+                                >
+                                    <span className="font-semibold">{t.key || t.type}:</span>
+                                    <span className="text-foreground">{t.value}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSearchFilter(removeTokenFromQuery(searchFilter, t.raw))}
+                                        className="hover:text-foreground text-primary/70 hover:bg-primary/20 rounded-xs ml-0.5 p-0.5 leading-none transition-colors cursor-pointer"
+                                        title={`Remove ${t.raw}`}
+                                    >
+                                        <X className="w-2.5 h-2.5" />
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                    )}
+
                     {selectedTopicFilter && (
                         <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20 text-primary text-[11px] font-mono shrink-0">
                             <span className="text-[9px] uppercase font-semibold text-muted-foreground">Topic:</span>

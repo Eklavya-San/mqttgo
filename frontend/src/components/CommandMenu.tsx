@@ -9,12 +9,39 @@ import {
   CommandItem,
   CommandSeparator,
 } from '@/components/ui/command';
-import { Server, Plus, History, Download, Trash2, Globe, Radio } from 'lucide-react';
+import {
+  Server,
+  Plus,
+  History,
+  Download,
+  Trash2,
+  Globe,
+  Radio,
+  Filter,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Bookmark,
+  Tag,
+  XCircle,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenAddBroker }) => {
   const [open, setOpen] = useState(false);
-  const { connections, setActiveConnection, activeConnectionId, setView, clearMessages, exportMessages, isReplaying, startReplay, stopReplay } = useMqttStore();
+  const {
+    connections,
+    setActiveConnection,
+    activeConnectionId,
+    setView,
+    currentView,
+    clearMessages,
+    exportMessages,
+    isReplaying,
+    startReplay,
+    stopReplay,
+    setSearchFilter,
+    setSelectedTopicFilter,
+  } = useMqttStore();
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -27,9 +54,15 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
     return () => document.removeEventListener('keydown', down);
   }, []);
 
+  const ensureStreamView = () => {
+    if (currentView !== 'connections' && currentView !== 'global' && currentView !== 'streams') {
+      setView('connections');
+    }
+  };
+
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
-      <CommandInput placeholder="Type a command or search brokers..." />
+      <CommandInput placeholder="Type a command, broker name, or search filter..." />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
         <CommandGroup heading="Brokers">
@@ -57,6 +90,81 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
           <CommandItem onSelect={() => { setView('global'); setOpen(false); }}>
             <Globe className="mr-2 h-4 w-4 text-secondary" />
             <span>Global Multi-Broker Stream</span>
+          </CommandItem>
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading="Stream Filters">
+          <CommandItem onSelect={() => {
+            ensureStreamView();
+            setSearchFilter('qos:0');
+            toast.info('Filtered stream by QoS 0 (qos:0)');
+            setOpen(false);
+          }}>
+            <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
+            <span>Filter: QoS 0</span>
+          </CommandItem>
+          <CommandItem onSelect={() => {
+            ensureStreamView();
+            setSearchFilter('qos:1');
+            toast.info('Filtered stream by QoS 1 (qos:1)');
+            setOpen(false);
+          }}>
+            <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
+            <span>Filter: QoS 1</span>
+          </CommandItem>
+          <CommandItem onSelect={() => {
+            ensureStreamView();
+            setSearchFilter('qos:2');
+            toast.info('Filtered stream by QoS 2 (qos:2)');
+            setOpen(false);
+          }}>
+            <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
+            <span>Filter: QoS 2</span>
+          </CommandItem>
+          <CommandItem onSelect={() => {
+            ensureStreamView();
+            setSearchFilter('dir:in');
+            toast.info('Filtered stream: Incoming Only (dir:in)');
+            setOpen(false);
+          }}>
+            <ArrowDownLeft className="mr-2 h-4 w-4 text-emerald-400" />
+            <span>Filter: Incoming Messages Only (`dir:in`)</span>
+          </CommandItem>
+          <CommandItem onSelect={() => {
+            ensureStreamView();
+            setSearchFilter('dir:out');
+            toast.info('Filtered stream: Outgoing Only (dir:out)');
+            setOpen(false);
+          }}>
+            <ArrowUpRight className="mr-2 h-4 w-4 text-blue-400" />
+            <span>Filter: Outgoing Messages Only (`dir:out`)</span>
+          </CommandItem>
+          <CommandItem onSelect={() => {
+            ensureStreamView();
+            setSearchFilter('retain:true');
+            toast.info('Filtered stream: Retained Messages Only (retain:true)');
+            setOpen(false);
+          }}>
+            <Bookmark className="mr-2 h-4 w-4 text-amber-400" />
+            <span>Filter: Retained Messages Only (`retain:true`)</span>
+          </CommandItem>
+          <CommandItem onSelect={() => {
+            ensureStreamView();
+            setSearchFilter('topic:');
+            toast.info('Topic filter prefix added');
+            setOpen(false);
+          }}>
+            <Tag className="mr-2 h-4 w-4 text-primary" />
+            <span>Filter by Topic... (`topic:`)</span>
+          </CommandItem>
+          <CommandItem onSelect={() => {
+            setSearchFilter('');
+            setSelectedTopicFilter(null);
+            toast.info('Cleared stream filter');
+            setOpen(false);
+          }}>
+            <XCircle className="mr-2 h-4 w-4 text-rose-400" />
+            <span>Clear Filter</span>
           </CommandItem>
         </CommandGroup>
         <CommandSeparator />

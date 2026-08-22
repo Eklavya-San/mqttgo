@@ -69,6 +69,9 @@ interface ConnectionState {
   selectedTopicFilter: string | null;
   setSelectedTopicFilter: (topic: string | null) => void;
 
+  searchFilter: string;
+  setSearchFilter: (filter: string) => void;
+
   currentView: "connections" | "streams" | "analytics" | "logs" | "global";
   setView: (view: "connections" | "streams" | "analytics" | "logs" | "global") => void;
 }
@@ -144,6 +147,9 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
 
   selectedTopicFilter: null,
   setSelectedTopicFilter: (topic) => set({ selectedTopicFilter: topic }),
+
+  searchFilter: '',
+  setSearchFilter: (filter) => set({ searchFilter: filter }),
 
   setConnections: (connections) => set({ connections }),
   setActiveConnection: (id) => {
