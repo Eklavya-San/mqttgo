@@ -1,54 +1,28 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useMqttStore } from '../store/useMqttStore';
 import SubscribeModal from './SubscribeModal';
+import { PlusCircle, PauseCircle, PlayCircle, Trash2, Hash } from 'lucide-react';
 
 const SubscriptionSidebar = () => {
     const { connections, activeConnectionId, addSubscription, toggleSubscription, removeSubscription } = useMqttStore();
     const [isModalOpen, setIsModalOpen] = useState(false);
-    
-    // Resizable State
-    const [width, setWidth] = useState(240);
-    const isResizing = useRef(false);
-
-    const startResizing = (e: React.MouseEvent) => {
-        isResizing.current = true;
-        document.addEventListener('mousemove', handleMouseMove);
-        document.addEventListener('mouseup', stopResizing);
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-        if (!isResizing.current) return;
-        // Calculation is slightly different since it's on the right of the brokers bar
-        // We'll just use a relative delta or approximate based on viewport
-        const newWidth = e.clientX - 320; // Rough offset
-        if (newWidth > 150 && newWidth < 500) {
-            setWidth(newWidth);
-        }
-    };
-
-    const stopResizing = () => {
-        isResizing.current = false;
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', stopResizing);
-    };
 
     const activeConn = connections.find(c => c.id === activeConnectionId);
     const subscriptions = activeConn?.subscriptions || [];
 
     return (
-        <section 
-            style={{ width: `${width}px` }}
-            className="bg-surface-container-low flex flex-col border-r border-outline-variant/10 shrink-0 relative"
-        >
-            <div className="p-3 border-b border-outline-variant/10 flex justify-between items-center bg-surface-container/50">
+        <section className="bg-surface-container-low flex flex-col border-r border-outline-variant/10 h-full w-full select-none overflow-hidden">
+            <div className="p-3.5 border-b border-outline-variant/10 flex justify-between items-center bg-surface-container/50 shrink-0">
                 <h2 className="font-headline text-[10px] font-bold uppercase tracking-widest text-primary">Topics</h2>
                 <div className="flex items-center gap-1">
                     <button 
-                        className="material-symbols-outlined text-primary scale-90 hover:text-primary-fixed-dim transition-colors"
+                        className="text-primary hover:text-primary-fixed-dim transition-colors p-1 rounded hover:bg-surface-container-highest disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center"
                         onClick={() => activeConnectionId && setIsModalOpen(true)}
+                        disabled={!activeConnectionId}
                         title="Add Subscription"
+                        aria-label="Add Subscription"
                     >
-                        add_box
+                        <PlusCircle className="w-4 h-4" />
                     </button>
                 </div>
             </div>
@@ -56,8 +30,8 @@ const SubscriptionSidebar = () => {
             <div className="flex-1 overflow-y-auto">
                 {subscriptions.length === 0 && (
                     <div className="p-8 text-[10px] text-outline/50 text-center italic flex flex-col items-center gap-2">
-                        <span className="material-symbols-outlined text-2xl opacity-20">topic</span>
-                        No topics subscribed.
+                        <Hash className="w-6 h-6 opacity-20" />
+                        {activeConnectionId ? 'No topics subscribed.' : 'Select a broker to view subscriptions.'}
                     </div>
                 )}
                 
@@ -79,19 +53,21 @@ const SubscriptionSidebar = () => {
                             <div className="flex items-center gap-1 shrink-0">
                                 <button 
                                     onClick={() => activeConnectionId && toggleSubscription(activeConnectionId, sub.topic)}
-                                    className={`material-symbols-outlined text-[18px] transition-colors p-1 rounded hover:bg-surface-container-highest
+                                    className={`transition-colors p-1 rounded hover:bg-surface-container-highest flex items-center justify-center
                                         ${sub.enabled ? 'text-secondary hover:text-secondary-fixed' : 'text-outline hover:text-on-surface'}
                                     `}
                                     title={sub.enabled ? "Stop Stream" : "Start Stream"}
+                                    aria-label={sub.enabled ? "Stop Stream" : "Start Stream"}
                                 >
-                                    {sub.enabled ? 'pause_circle' : 'play_circle'}
+                                    {sub.enabled ? <PauseCircle className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}
                                 </button>
                                 <button 
                                     onClick={() => activeConnectionId && removeSubscription(activeConnectionId, sub.topic)}
-                                    className="material-symbols-outlined text-[18px] text-outline hover:text-tertiary transition-colors p-1 rounded hover:bg-surface-container-highest"
+                                    className="text-outline hover:text-tertiary transition-colors p-1 rounded hover:bg-surface-container-highest flex items-center justify-center"
                                     title="Remove Topic"
+                                    aria-label="Remove Topic"
                                 >
-                                    delete_outline
+                                    <Trash2 className="w-4 h-4" />
                                 </button>
                             </div>
                         </div>
@@ -107,12 +83,6 @@ const SubscriptionSidebar = () => {
                     </div>
                 ))}
             </div>
-
-            {/* Resize Handle */}
-            <div 
-                onMouseDown={startResizing}
-                className="absolute right-0 top-0 w-1 h-full cursor-col-resize hover:bg-primary/30 active:bg-primary transition-colors z-50"
-            />
 
             {isModalOpen && activeConnectionId && (
                 <SubscribeModal 

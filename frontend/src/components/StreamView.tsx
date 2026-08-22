@@ -6,7 +6,9 @@ import TelemetrySidebar from './TelemetrySidebar';
 const StreamView = () => {
     return (
         <div className="flex-1 flex overflow-hidden bg-surface">
-            <SubscriptionSidebar />
+            <div className="w-60 shrink-0 h-full border-r border-outline-variant/10">
+                <SubscriptionSidebar />
+            </div>
             <MessageStream />
             <TelemetrySidebar />
         </div>
