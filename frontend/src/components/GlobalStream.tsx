@@ -22,7 +22,9 @@ import {
     Code,
     Radio,
     FileText,
+    ExternalLink,
 } from 'lucide-react';
+import MessageDetailSheet from './MessageDetailSheet';
 
 function formatTimestamp(isoString: string): string {
     const d = new Date(isoString);
@@ -75,6 +77,7 @@ const DirectionIndicator = ({ direction }: { direction?: 'incoming' | 'outgoing'
 const GlobalStream = () => {
     const { messages, connections, clearMessages, globalPaused, toggleGlobalPause, setActiveConnection, setView } = useMqttStore();
     const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
+    const [inspectingMsg, setInspectingMsg] = useState<any | null>(null);
     const [filter, setFilter] = useState('');
     const [formattedMsgs, setFormattedMsgs] = useState<Record<string, string>>({});
     const virtuosoRef = useRef<any>(null);
@@ -244,7 +247,10 @@ const GlobalStream = () => {
                                 <ContextMenu key={msg.id || index}>
                                     <ContextMenuTrigger asChild>
                                         <div 
-                                            onClick={() => setSelectedMsgId(isSelected ? null : msg.id)}
+                                            onClick={() => {
+                                                setSelectedMsgId(msg.id);
+                                                setInspectingMsg(msg);
+                                            }}
                                             className={cn(
                                                 "group px-3 py-2 border-b border-border/40 hover:bg-muted/30 transition-colors cursor-pointer text-left select-text",
                                                 isSelected && "bg-primary/5 ring-1 ring-inset ring-primary/30"
@@ -292,6 +298,14 @@ const GlobalStream = () => {
                                                     <Button 
                                                         variant="outline" 
                                                         size="sm" 
+                                                        onClick={() => setInspectingMsg(msg)}
+                                                        className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent text-primary"
+                                                    >
+                                                        <Radio className="w-3 h-3 text-primary" /> Inspect
+                                                    </Button>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
                                                         onClick={handleCopyTopic}
                                                         className="h-6 px-2 text-[10px] font-mono gap-1 border-border/60 hover:bg-accent"
                                                     >
@@ -327,6 +341,11 @@ const GlobalStream = () => {
                                     </ContextMenuTrigger>
 
                                     <ContextMenuContent className="w-48">
+                                        <ContextMenuItem onClick={() => setInspectingMsg(msg)}>
+                                            <ExternalLink className="w-3.5 h-3.5 text-primary" />
+                                            <span>Inspect Message</span>
+                                        </ContextMenuItem>
+                                        <ContextMenuSeparator />
                                         <ContextMenuItem onClick={handleCopyPayload}>
                                             <Copy className="w-3.5 h-3.5 text-muted-foreground" />
                                             <span>Copy Payload</span>
@@ -351,6 +370,21 @@ const GlobalStream = () => {
                     />
                 )}
             </div>
+
+            {/* Message Detail Sheet */}
+            <MessageDetailSheet
+                open={!!inspectingMsg}
+                onOpenChange={(open) => !open && setInspectingMsg(null)}
+                message={inspectingMsg}
+                originBroker={inspectingMsg?.connName}
+                onLoadIntoPublisher={() => {
+                    if (inspectingMsg?.connId) {
+                        setActiveConnection(inspectingMsg.connId);
+                        setView('connections');
+                        toast.info(`Switched to ${inspectingMsg.connName || 'broker'}`);
+                    }
+                }}
+            />
         </section>
     );
 };
