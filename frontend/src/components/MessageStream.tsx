@@ -1,6 +1,27 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useMqttStore } from '../store/useMqttStore';
 import { Virtuoso } from 'react-virtuoso';
+import {
+    ContextMenu,
+    ContextMenuTrigger,
+    ContextMenuContent,
+    ContextMenuItem,
+    ContextMenuSeparator,
+} from '@/components/ui/context-menu';
+import { toast } from 'sonner';
+import {
+    Search,
+    History,
+    Download,
+    Play,
+    Pause,
+    Trash2,
+    Send,
+    Copy,
+    Code,
+    Radio,
+    FileText,
+} from 'lucide-react';
 
 const MessageStream = () => {
     const { 
@@ -10,6 +31,7 @@ const MessageStream = () => {
     } = useMqttStore();
     const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
     const [filter, setFilter] = useState('');
+    const [formattedMsgs, setFormattedMsgs] = useState<Record<string, string>>({});
     const virtuosoRef = useRef<any>(null);
 
     // Publisher State
@@ -40,10 +62,12 @@ const MessageStream = () => {
         if (!activeConnectionId) return;
         if (isReplaying[activeConnectionId]) {
             stopReplay(activeConnectionId);
+            toast.info("Timeline replay stopped");
         } else {
             await startReplay(activeConnectionId);
             const range = replayTimeRange[activeConnectionId];
             if (range) setSliderValue(range.end);
+            toast.info("Timeline replay started");
         }
     };
 
@@ -55,13 +79,41 @@ const MessageStream = () => {
         }
     };
 
-    const handlePublish = () => {
-        if (!activeConnectionId) return;
-        publish(activeConnectionId, pubTopic, pubPayload, pubQos, pubRetain);
+    const handlePublish = async () => {
+        if (!activeConnectionId || !pubTopic || !pubPayload) return;
+        try {
+            await publish(activeConnectionId, pubTopic, pubPayload, pubQos, pubRetain);
+            toast.success(`Published message to ${pubTopic}`);
+        } catch (err: any) {
+            toast.error(`Publish failed: ${err?.message || err}`);
+        }
     };
 
-    const copyToClipboard = (text: string) => {
-        navigator.clipboard.writeText(text);
+    const handleExport = async () => {
+        if (!activeConnectionId) return;
+        try {
+            await exportMessages(activeConnectionId, 'csv');
+            toast.success("Messages exported to CSV");
+        } catch (err: any) {
+            toast.error(`Export failed: ${err?.message || err}`);
+        }
+    };
+
+    const handleClear = () => {
+        if (!activeConnectionId) return;
+        clearMessages(activeConnectionId);
+        toast.success("Message stream cleared");
+    };
+
+    const handleTogglePause = () => {
+        if (!activeConnectionId) return;
+        const currentlyPaused = isPaused[activeConnectionId];
+        togglePause(activeConnectionId);
+        if (currentlyPaused) {
+            toast.info("Stream resumed");
+        } else {
+            toast.info("Stream paused");
+        }
     };
 
     const isReplayActive = activeConnectionId && isReplaying[activeConnectionId];
@@ -78,7 +130,7 @@ const MessageStream = () => {
             {/* Filter Bar */}
             <div className="h-9 px-4 flex items-center justify-between border-b border-outline-variant/5 bg-surface-container-low/50 shrink-0">
                 <div className="flex items-center gap-2 flex-1">
-                    <span className="material-symbols-outlined text-outline text-[16px]">search</span>
+                    <Search className="w-4 h-4 text-outline shrink-0" />
                     <input 
                         className="bg-transparent border-none focus:ring-0 text-[11px] font-mono w-full placeholder:text-outline/40 text-on-surface" 
                         placeholder="Search topics or payloads..." 
@@ -90,37 +142,39 @@ const MessageStream = () => {
                 <div className="flex items-center gap-3 ml-4">
                     <button 
                         onClick={handleReplayToggle}
-                        className={`text-[10px] font-bold flex items-center gap-1 uppercase tracking-tighter transition-colors
+                        className={`text-[10px] font-bold flex items-center gap-1 uppercase tracking-tighter transition-colors cursor-pointer
                             ${activeConnectionId && isReplaying[activeConnectionId] ? 'text-primary' : 'text-outline hover:text-primary'}
                         `}
                         title="Toggle Timeline Replay"
                     >
-                        <span className="material-symbols-outlined text-[14px]">{activeConnectionId && isReplaying[activeConnectionId] ? 'history_toggle_off' : 'history'}</span>
+                        <History className="w-3.5 h-3.5" />
                         Timeline
                     </button>
                     <button 
-                        onClick={() => activeConnectionId && exportMessages(activeConnectionId, 'csv')}
-                        className="text-[10px] font-bold text-outline hover:text-primary flex items-center gap-1 uppercase tracking-tighter transition-colors"
+                        onClick={handleExport}
+                        className="text-[10px] font-bold text-outline hover:text-primary flex items-center gap-1 uppercase tracking-tighter transition-colors cursor-pointer"
                         title="Export to CSV"
                     >
-                        <span className="material-symbols-outlined text-[14px]">download</span> Export
+                        <Download className="w-3.5 h-3.5" /> Export
                     </button>
                     <button 
-                        onClick={() => activeConnectionId && togglePause(activeConnectionId)}
-                        className={`text-[10px] font-bold flex items-center gap-1 uppercase tracking-tighter transition-colors
+                        onClick={handleTogglePause}
+                        className={`text-[10px] font-bold flex items-center gap-1 uppercase tracking-tighter transition-colors cursor-pointer
                             ${activeConnectionId && isPaused[activeConnectionId] ? 'text-secondary hover:text-secondary-fixed' : 'text-outline hover:text-primary'}
                         `}
                     >
-                        <span className="material-symbols-outlined text-[14px]">
-                            {activeConnectionId && isPaused[activeConnectionId] ? 'play_arrow' : 'pause'}
-                        </span> 
+                        {activeConnectionId && isPaused[activeConnectionId] ? (
+                            <Play className="w-3.5 h-3.5" />
+                        ) : (
+                            <Pause className="w-3.5 h-3.5" />
+                        )}
                         {activeConnectionId && isPaused[activeConnectionId] ? 'Resume' : 'Pause'}
                     </button>
                     <button 
-                        onClick={() => activeConnectionId && clearMessages(activeConnectionId)}
-                        className="text-[10px] font-bold text-outline hover:text-tertiary flex items-center gap-1 uppercase tracking-tighter transition-colors"
+                        onClick={handleClear}
+                        className="text-[10px] font-bold text-outline hover:text-tertiary flex items-center gap-1 uppercase tracking-tighter transition-colors cursor-pointer"
                     >
-                        <span className="material-symbols-outlined text-[14px]">delete_sweep</span> Clear
+                        <Trash2 className="w-3.5 h-3.5" /> Clear
                     </button>
                 </div>
             </div>
@@ -151,9 +205,9 @@ const MessageStream = () => {
             {/* Message List (Virtualized) */}
             <div className="flex-1 bg-surface-container-lowest/20">
                 {activeMessages.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center opacity-20 grayscale">
-                        <span className="material-symbols-outlined text-6xl mb-2">forum</span>
-                        <span className="text-xs font-bold uppercase tracking-widest">No Messages Yet</span>
+                    <div className="h-full flex flex-col items-center justify-center opacity-30">
+                        <Radio className="w-12 h-12 mb-2 text-outline" />
+                        <span className="text-xs font-bold uppercase tracking-widest text-outline">No Messages Yet</span>
                     </div>
                 ) : (
                     <Virtuoso
@@ -165,53 +219,139 @@ const MessageStream = () => {
                         itemContent={(index, msg) => {
                             const isIncoming = msg.direction === 'incoming';
                             const isSelected = selectedMsgId === msg.id;
+                            const currentPayload = formattedMsgs[msg.id] ?? msg.payload;
+
+                            const handleCopyPayload = () => {
+                                navigator.clipboard.writeText(currentPayload);
+                                toast.success("Payload copied to clipboard");
+                            };
+
+                            const handleCopyTopic = () => {
+                                navigator.clipboard.writeText(msg.topic);
+                                toast.success("Topic copied");
+                            };
+
+                            const handleLoadIntoPublisher = () => {
+                                setPubTopic(msg.topic);
+                                setPubPayload(currentPayload);
+                                toast.info("Loaded into publisher");
+                            };
+
+                            const handlePrettify = () => {
+                                try {
+                                    const parsed = JSON.parse(msg.payload);
+                                    const formatted = JSON.stringify(parsed, null, 2);
+                                    setFormattedMsgs(prev => {
+                                        if (prev[msg.id]) {
+                                            const updated = { ...prev };
+                                            delete updated[msg.id];
+                                            return updated;
+                                        }
+                                        return { ...prev, [msg.id]: formatted };
+                                    });
+                                    if (!formattedMsgs[msg.id]) {
+                                        toast.success("JSON prettified");
+                                    } else {
+                                        toast.info("JSON reverted");
+                                    }
+                                } catch {
+                                    toast.error("Payload is not valid JSON");
+                                }
+                            };
                             
                             return (
-                                <div className={`p-2 flex flex-col ${isIncoming ? 'items-start' : 'items-end'}`}>
-                                    <div className={`flex items-center gap-2 mb-1 px-1 ${isIncoming ? 'flex-row' : 'flex-row-reverse'}`}>
-                                        <span className={`text-[9px] font-bold uppercase ${isIncoming ? 'text-primary' : 'text-secondary'}`}>
-                                            {msg.topic}
-                                        </span>
-                                        <span className="text-[8px] font-mono text-outline opacity-60">
-                                            {new Date(msg.timestamp).toLocaleTimeString('en-GB', { hour12: false })}
-                                        </span>
-                                    </div>
-                                    
-                                    <div 
-                                        onClick={() => setSelectedMsgId(isSelected ? null : msg.id)}
-                                        className={`max-w-[85%] p-3 rounded-2xl cursor-pointer transition-all shadow-sm
-                                            ${isIncoming 
-                                                ? 'bg-surface-container-high text-on-surface rounded-tl-none border border-outline-variant/10' 
-                                                : 'bg-primary/10 text-primary rounded-tr-none border border-primary/20'
-                                            }
-                                            ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface scale-[1.01] shadow-xl' : 'hover:scale-[1.005]'}
-                                        `}
-                                    >
-                                        <pre className="text-[11px] font-mono whitespace-pre-wrap break-all leading-relaxed">
-                                            {msg.payload}
-                                        </pre>
-                                    </div>
+                                <ContextMenu key={msg.id || index}>
+                                    <ContextMenuTrigger asChild>
+                                        <div className={`p-2 flex flex-col ${isIncoming ? 'items-start' : 'items-end'}`}>
+                                            <div className={`flex items-center gap-2 mb-1 px-1 ${isIncoming ? 'flex-row' : 'flex-row-reverse'}`}>
+                                                <span className={`text-[9px] font-bold uppercase tracking-tight ${isIncoming ? 'text-primary' : 'text-secondary'}`}>
+                                                    {msg.topic}
+                                                </span>
+                                                <span className="text-[8px] font-mono text-outline opacity-60">
+                                                    {new Date(msg.timestamp).toLocaleTimeString('en-GB', { hour12: false })}
+                                                </span>
+                                                {msg.qos !== undefined && (
+                                                    <span className="text-[7px] font-mono text-outline-variant bg-surface-container-highest px-1 rounded">
+                                                        Q{msg.qos}
+                                                    </span>
+                                                )}
+                                                {msg.retain && (
+                                                    <span className="text-[7px] font-mono text-tertiary bg-tertiary/10 px-1 rounded">
+                                                        R
+                                                    </span>
+                                                )}
+                                            </div>
+                                            
+                                            <div 
+                                                onClick={() => setSelectedMsgId(isSelected ? null : msg.id)}
+                                                className={`max-w-[85%] p-3 rounded-2xl cursor-pointer transition-all shadow-sm
+                                                    ${isIncoming 
+                                                        ? 'bg-surface-container-high text-on-surface rounded-tl-none border border-outline-variant/10' 
+                                                        : 'bg-primary/10 text-primary rounded-tr-none border border-primary/20'
+                                                    }
+                                                    ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface scale-[1.01] shadow-xl' : 'hover:scale-[1.005]'}
+                                                `}
+                                            >
+                                                <pre className="text-[11px] font-mono whitespace-pre-wrap break-all leading-relaxed select-text">
+                                                    {currentPayload}
+                                                </pre>
+                                            </div>
 
-                                    {isSelected && (
-                                        <div className="mt-2 flex gap-2">
-                                            <button 
-                                                onClick={() => copyToClipboard(msg.topic)}
-                                                className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-0.5 rounded border border-outline-variant/10"
-                                            >
-                                                <span className="material-symbols-outlined text-[12px]">link</span> Topic
-                                            </button>
-                                            <button 
-                                                onClick={() => copyToClipboard(msg.payload)}
-                                                className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-0.5 rounded border border-outline-variant/10"
-                                            >
-                                                <span className="material-symbols-outlined text-[12px]">content_copy</span> Payload
-                                            </button>
-                                            <button className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-0.5 rounded border border-outline-variant/10">
-                                                <span className="material-symbols-outlined text-[12px]">data_object</span> Prettify
-                                            </button>
+                                            {isSelected && (
+                                                <div className="mt-2 flex gap-1.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                                                    <button 
+                                                        onClick={handleCopyTopic}
+                                                        className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
+                                                        title="Copy Topic"
+                                                    >
+                                                        <FileText className="w-3 h-3" /> Topic
+                                                    </button>
+                                                    <button 
+                                                        onClick={handleCopyPayload}
+                                                        className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
+                                                        title="Copy Payload"
+                                                    >
+                                                        <Copy className="w-3 h-3" /> Payload
+                                                    </button>
+                                                    <button 
+                                                        onClick={handlePrettify}
+                                                        className="text-[9px] font-bold uppercase text-outline hover:text-primary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
+                                                        title="Prettify / Revert JSON"
+                                                    >
+                                                        <Code className="w-3 h-3" /> {formattedMsgs[msg.id] ? 'Revert' : 'Prettify'}
+                                                    </button>
+                                                    <button 
+                                                        onClick={handleLoadIntoPublisher}
+                                                        className="text-[9px] font-bold uppercase text-outline hover:text-secondary transition-colors flex items-center gap-1 bg-surface-container px-2 py-1 rounded border border-outline-variant/10 cursor-pointer"
+                                                        title="Load into Publisher"
+                                                    >
+                                                        <Send className="w-3 h-3" /> To Publisher
+                                                    </button>
+                                                </div>
+                                            )}
                                         </div>
-                                    )}
-                                </div>
+                                    </ContextMenuTrigger>
+
+                                    <ContextMenuContent>
+                                        <ContextMenuItem onClick={handleCopyPayload}>
+                                            <Copy className="w-3.5 h-3.5 text-primary" />
+                                            <span>Copy Payload</span>
+                                        </ContextMenuItem>
+                                        <ContextMenuItem onClick={handleCopyTopic}>
+                                            <FileText className="w-3.5 h-3.5 text-secondary" />
+                                            <span>Copy Topic</span>
+                                        </ContextMenuItem>
+                                        <ContextMenuSeparator />
+                                        <ContextMenuItem onClick={handleLoadIntoPublisher}>
+                                            <Send className="w-3.5 h-3.5 text-tertiary" />
+                                            <span>Load into Publisher</span>
+                                        </ContextMenuItem>
+                                        <ContextMenuItem onClick={handlePrettify}>
+                                            <Code className="w-3.5 h-3.5 text-primary" />
+                                            <span>{formattedMsgs[msg.id] ? 'Revert JSON' : 'Prettify JSON'}</span>
+                                        </ContextMenuItem>
+                                    </ContextMenuContent>
+                                </ContextMenu>
                             );
                         }}
                     />
@@ -263,16 +403,13 @@ const MessageStream = () => {
                             value={pubPayload}
                             onChange={(e) => setPubPayload(e.target.value)}
                         />
-                        <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button className="material-symbols-outlined text-[16px] text-outline hover:text-primary">expand_content</button>
-                        </div>
                     </div>
                     <button 
                         onClick={handlePublish}
                         disabled={!pubTopic || !pubPayload}
-                        className="bg-gradient-to-br from-primary to-primary-container text-on-primary w-24 rounded-lg font-black flex flex-col items-center justify-center gap-1 active:scale-95 hover:brightness-110 transition-all shadow-lg shadow-primary/10 disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed"
+                        className="bg-gradient-to-br from-primary to-primary-container text-on-primary w-24 rounded-lg font-black flex flex-col items-center justify-center gap-1 active:scale-95 hover:brightness-110 transition-all shadow-lg shadow-primary/10 disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
-                        <span className="material-symbols-outlined text-2xl">send</span>
+                        <Send className="w-5 h-5" />
                         <span className="text-[9px] tracking-widest uppercase">Publish</span>
                     </button>
                 </div>

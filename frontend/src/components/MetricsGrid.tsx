@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
 import { useMqttStore } from '../store/useMqttStore';
+import { Badge } from '@/components/ui/badge';
+import { Server, Activity, Signal, Database } from 'lucide-react';
 
 const MetricsGrid = () => {
     const { connections, statuses, activeConnectionId, messages } = useMqttStore();
@@ -23,35 +25,65 @@ const MetricsGrid = () => {
         return (totalBytes / 1024 / 10).toFixed(1); // kb/s
     }, [activeMessages]);
 
-    const errRate = useMemo(() => {
-        // Just a placeholder since we don't track errors per message yet
-        const isError = activeConnectionId && statuses[activeConnectionId] === 'ERROR';
-        return isError ? '100.0' : '0.00';
-    }, [statuses, activeConnectionId]);
+    const currentStatus = activeConnectionId ? (statuses[activeConnectionId] || 'OFFLINE') : 'N/A';
+    const statusVariant = currentStatus === 'CONNECTED' ? 'secondary' : currentStatus === 'CONNECTING' ? 'default' : currentStatus === 'ERROR' ? 'tertiary' : 'outline';
 
     return (
         <div className="p-2 grid grid-cols-4 gap-2 bg-surface-container-low shrink-0 border-b border-outline-variant/10">
-            <div className="bg-surface-container p-2 border-l-2 border-primary rounded-r-lg">
-                <div className="text-[9px] font-bold text-outline uppercase tracking-wider mb-0.5">Active Brokers</div>
+            {/* Active Brokers */}
+            <div className="bg-surface-container p-2.5 rounded-lg border border-outline-variant/10 flex flex-col justify-between hover:border-outline-variant/30 transition-colors">
+                <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-1.5">
+                        <Server className="w-3.5 h-3.5 text-primary" />
+                        <span className="text-[9px] font-bold text-outline uppercase tracking-wider">Brokers</span>
+                    </div>
+                    <Badge variant={activeNodes > 0 ? "default" : "muted"}>
+                        {activeNodes > 0 ? `${activeNodes} active` : 'idle'}
+                    </Badge>
+                </div>
                 <div className="text-xl font-headline font-black text-primary leading-none">
                     {activeNodes} <span className="text-[10px] font-mono text-outline-variant font-normal">/ {totalNodes}</span>
                 </div>
             </div>
-            <div className="bg-surface-container p-2 border-l-2 border-secondary rounded-r-lg">
-                <div className="text-[9px] font-bold text-outline uppercase tracking-wider mb-0.5">Est. Throughput</div>
+
+            {/* Throughput */}
+            <div className="bg-surface-container p-2.5 rounded-lg border border-outline-variant/10 flex flex-col justify-between hover:border-outline-variant/30 transition-colors">
+                <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-1.5">
+                        <Activity className="w-3.5 h-3.5 text-secondary" />
+                        <span className="text-[9px] font-bold text-outline uppercase tracking-wider">Throughput</span>
+                    </div>
+                    <Badge variant="secondary">live</Badge>
+                </div>
                 <div className="text-xl font-headline font-black text-secondary leading-none">
                     {throughput} <span className="text-[10px] font-mono text-outline-variant font-normal">kb/s</span>
                 </div>
             </div>
-            <div className="bg-surface-container p-2 border-l-2 border-tertiary rounded-r-lg">
-                <div className="text-[9px] font-bold text-outline uppercase tracking-wider mb-0.5">Status Signal</div>
-                <div className="text-xl font-headline font-black text-tertiary leading-none uppercase">
-                    {activeConnectionId ? (statuses[activeConnectionId] || 'OFFLINE') : 'N/A'}
+
+            {/* Status Signal */}
+            <div className="bg-surface-container p-2.5 rounded-lg border border-outline-variant/10 flex flex-col justify-between hover:border-outline-variant/30 transition-colors">
+                <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-1.5">
+                        <Signal className="w-3.5 h-3.5 text-tertiary" />
+                        <span className="text-[9px] font-bold text-outline uppercase tracking-wider">Signal</span>
+                    </div>
+                    <Badge variant={statusVariant}>{currentStatus}</Badge>
+                </div>
+                <div className="text-base font-headline font-black text-on-surface leading-none uppercase truncate">
+                    {currentStatus}
                 </div>
             </div>
-            <div className="bg-surface-container p-2 border-l-2 border-primary-container rounded-r-lg">
-                <div className="text-[9px] font-bold text-outline uppercase tracking-wider mb-0.5">RAM Cache</div>
-                <div className="text-xl font-headline font-black text-primary-container leading-none">
+
+            {/* RAM Cache */}
+            <div className="bg-surface-container p-2.5 rounded-lg border border-outline-variant/10 flex flex-col justify-between hover:border-outline-variant/30 transition-colors">
+                <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-1.5">
+                        <Database className="w-3.5 h-3.5 text-primary-fixed-dim" />
+                        <span className="text-[9px] font-bold text-outline uppercase tracking-wider">RAM Cache</span>
+                    </div>
+                    <Badge variant="outline">{totalCount}/200</Badge>
+                </div>
+                <div className="text-xl font-headline font-black text-primary-fixed-dim leading-none">
                     {totalCount} <span className="text-[10px] font-mono text-outline-variant font-normal">msgs</span>
                 </div>
             </div>
@@ -60,3 +92,4 @@ const MetricsGrid = () => {
 };
 
 export default MetricsGrid;
+

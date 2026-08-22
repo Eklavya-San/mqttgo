@@ -13,6 +13,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
 import { Network, Power, Play, Settings, Activity, Cpu, HardDrive } from 'lucide-react';
+import { Toaster } from 'sonner';
 
 function App() {
     const { loadConnections, currentView, activeConnectionId, connections, statuses, disconnect, connect } = useMqttStore();
@@ -151,6 +152,7 @@ function App() {
                     </div>
                 </footer>
             </div>
+            <Toaster theme="dark" position="bottom-right" richColors />
         </TooltipProvider>
     );
 }
