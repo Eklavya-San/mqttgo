@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import './App.css';
 import { useMqttStore } from './store/useMqttStore';
 import { mqtt } from '../wailsjs/go/models';
+import { cn } from '@/lib/utils';
 import AppSidebar from './components/AppSidebar';
 import ConnectionSidebar from './components/ConnectionSidebar';
 import SubscriptionSidebar from './components/SubscriptionSidebar';
@@ -62,6 +63,7 @@ function App() {
         clearMessages,
         exportMessages,
         publish,
+        messages,
     } = useMqttStore();
 
     const [sysStats, setSysStats] = useState({ cpu: '0.0%', mem: '0MB' });
@@ -95,6 +97,82 @@ function App() {
     const isConnected = status === 'CONNECTED';
     const isConnecting = status === 'CONNECTING';
     const isError = status === 'ERROR';
+
+    const allOrActiveMessages = useMemo(() => {
+        if (activeConnectionId && messages[activeConnectionId]) {
+            return messages[activeConnectionId];
+        }
+        return Object.values(messages).flat();
+    }, [activeConnectionId, messages]);
+
+    const messageStats = useMemo(() => {
+        let inCount = 0;
+        let outCount = 0;
+        const topicSet = new Set<string>();
+
+        for (const m of allOrActiveMessages) {
+            if (m.direction === 'outgoing') {
+                outCount++;
+            } else {
+                inCount++;
+            }
+            if (m.topic) {
+                topicSet.add(m.topic);
+            }
+        }
+
+        return {
+            inMsgs: inCount.toLocaleString(),
+            outMsgs: outCount.toLocaleString(),
+            topicCount: topicSet.size,
+        };
+    }, [allOrActiveMessages]);
+
+    const throughput = useMemo(() => {
+        if (allOrActiveMessages.length === 0) return '0 B/s';
+        const now = Date.now();
+        const windowMs = 5000;
+        const recent = allOrActiveMessages.filter(m => {
+            if (!m.timestamp) return false;
+            return (now - new Date(m.timestamp).getTime()) <= windowMs;
+        });
+        if (recent.length === 0) return '0 B/s';
+        const totalBytes = recent.reduce((acc, m) => acc + (m.payload?.length || 0), 0);
+        const bytesPerSec = totalBytes / (windowMs / 1000);
+        if (bytesPerSec === 0) return '0 B/s';
+        if (bytesPerSec < 1024) return `${bytesPerSec.toFixed(0)} B/s`;
+        if (bytesPerSec < 1024 * 1024) return `${(bytesPerSec / 1024).toFixed(1)} KB/s`;
+        return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`;
+    }, [allOrActiveMessages]);
+
+    const anyConnected = Object.values(statuses).some(s => s === 'CONNECTED');
+    const anyConnecting = Object.values(statuses).some(s => s === 'CONNECTING');
+    const systemStatus = isConnected || anyConnected
+        ? 'OPERATIONAL'
+        : (isConnecting || anyConnecting ? 'CONNECTING' : 'IDLE');
+
+    const cpuValue = useMemo(() => {
+        const raw = sysStats.cpu || '0.0%';
+        const num = parseFloat(raw.replace('%', '')) || 0;
+        const color = num > 75 ? 'text-rose-400' : num > 35 ? 'text-amber-400' : 'text-foreground';
+        const text = raw.endsWith('%') ? raw : `${raw}%`;
+        return { text: `CPU ${text}`, color };
+    }, [sysStats.cpu]);
+
+    const memDisplay = useMemo(() => {
+        if (!sysStats.mem) return 'MEM 0.0 MB';
+        const cleaned = sysStats.mem.trim();
+        if (cleaned.endsWith('MB') && !cleaned.endsWith(' MB')) {
+            return `MEM ${cleaned.replace('MB', ' MB')}`;
+        }
+        if (cleaned.endsWith('GB') && !cleaned.endsWith(' GB')) {
+            return `MEM ${cleaned.replace('GB', ' GB')}`;
+        }
+        if (cleaned.endsWith('KB') && !cleaned.endsWith(' KB')) {
+            return `MEM ${cleaned.replace('KB', ' KB')}`;
+        }
+        return `MEM ${cleaned}`;
+    }, [sysStats.mem]);
 
     const handleExportCsv = async () => {
         if (!activeConnectionId) return;
@@ -330,23 +408,83 @@ function App() {
                     </main>
                 </div>
 
-                <footer className="h-6 bg-card border-t border-border flex items-center justify-between px-3 shrink-0 z-50 select-none">
-                    <div className="flex items-center gap-4 text-[10px] font-mono">
+                <footer className="h-7 bg-card/90 border-t border-border/40 px-3 flex items-center justify-between text-[11px] font-mono text-muted-foreground select-none shrink-0 z-50">
+                    {/* Left Section */}
+                    <div className="flex items-center gap-3 shrink-0">
+                        {/* System Operational Status */}
                         <div className="flex items-center gap-1.5">
-                            <Activity className="w-3 h-3 text-emerald-500 animate-pulse" />
-                            <span className="text-emerald-400 font-semibold uppercase tracking-tight">System Operational</span>
+                            <span
+                                className={cn(
+                                    "font-semibold tracking-tight",
+                                    systemStatus === 'OPERATIONAL' && "text-emerald-400",
+                                    systemStatus === 'CONNECTING' && "text-blue-400 animate-pulse",
+                                    systemStatus === 'IDLE' && "text-zinc-400"
+                                )}
+                            >
+                                ● {systemStatus}
+                            </span>
                         </div>
-                        <div className="text-muted-foreground border-l border-border pl-4 flex items-center gap-1">
+
+                        <span className="h-3 w-px bg-border/40 shrink-0" />
+
+                        {/* CPU Usage */}
+                        <div className="flex items-center gap-1.5">
                             <Cpu className="w-3 h-3 text-muted-foreground" />
-                            <span>CPU:</span> <span className="text-foreground">{sysStats.cpu}</span>
+                            <span className={cn("font-medium", cpuValue.color)}>
+                                {cpuValue.text}
+                            </span>
                         </div>
-                        <div className="text-muted-foreground border-l border-border pl-4 flex items-center gap-1">
+
+                        <span className="h-3 w-px bg-border/40 shrink-0" />
+
+                        {/* Memory Footprint */}
+                        <div className="flex items-center gap-1.5">
                             <HardDrive className="w-3 h-3 text-muted-foreground" />
-                            <span>MEM:</span> <span className="text-foreground">{sysStats.mem}</span>
+                            <span className="text-foreground font-medium">
+                                {memDisplay}
+                            </span>
+                        </div>
+
+                        <span className="h-3 w-px bg-border/40 shrink-0" />
+
+                        {/* Active Broker Throughput */}
+                        <div className="flex items-center gap-1.5">
+                            <Activity className="w-3 h-3 text-muted-foreground" />
+                            <span className="text-foreground font-medium">
+                                {throughput}
+                            </span>
                         </div>
                     </div>
-                    <div className="text-[10px] font-mono text-muted-foreground">
-                        v{appVersion} | 127.0.0.1 | <span className="text-foreground font-semibold">LOCAL_INSTANCE</span>
+
+                    {/* Right Section */}
+                    <div className="flex items-center gap-3 shrink-0">
+                        {/* Message Stats */}
+                        <div className="flex items-center gap-1.5">
+                            <span>IN: <span className="text-foreground font-medium">{messageStats.inMsgs}</span> msgs</span>
+                            <span className="text-border/80">•</span>
+                            <span>OUT: <span className="text-foreground font-medium">{messageStats.outMsgs}</span> msgs</span>
+                        </div>
+
+                        <span className="h-3 w-px bg-border/40 shrink-0" />
+
+                        {/* Active Topics Counter */}
+                        <div className="flex items-center gap-1">
+                            <span className="text-foreground font-medium">{messageStats.topicCount}</span>
+                            <span>TOPICS</span>
+                        </div>
+
+                        <span className="h-3 w-px bg-border/40 shrink-0" />
+
+                        {/* Version & Target Badge */}
+                        <div className="flex items-center gap-1.5">
+                            <span>{appVersion.startsWith('v') ? appVersion : `v${appVersion}`}</span>
+                            <span className="text-border/80">•</span>
+                            <span className="px-1.5 py-0.5 rounded bg-muted/50 border border-border/50 text-[10px] text-foreground font-medium flex items-center gap-1.5">
+                                <span>127.0.0.1</span>
+                                <span className="text-muted-foreground/60">•</span>
+                                <span className="text-muted-foreground font-semibold">LOCAL</span>
+                            </span>
+                        </div>
                     </div>
                 </footer>
             </div>

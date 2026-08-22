@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useMqttStore } from '../store/useMqttStore';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -21,9 +21,16 @@ export interface TopicNode {
     name: string;
     fullPath: string;
     count: number;
+    rate: number;
     children: Record<string, TopicNode>;
     isSubscription?: boolean;
 }
+
+const formatRate = (rate: number): string => {
+    if (rate >= 10) return `${Math.round(rate)} msg/s`;
+    if (rate >= 1) return `${rate.toFixed(1)} msg/s`;
+    return `${rate.toFixed(1)} msg/s`;
+};
 
 interface TreeNodeProps {
     node: TopicNode;
@@ -117,8 +124,18 @@ const TreeNode: React.FC<TreeNodeProps> = ({
                     )}
                 </div>
 
-                {/* Right side: message count & copy button */}
+                {/* Right side: real-time rate, copy button & message count */}
                 <div className="flex items-center gap-1.5 shrink-0">
+                    {node.rate > 0 && (
+                        <span
+                            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-mono font-medium text-emerald-400 shrink-0"
+                            title={`${node.rate >= 10 ? Math.round(node.rate) : node.rate.toFixed(1)} msg/s`}
+                        >
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                            <span>{formatRate(node.rate)}</span>
+                        </span>
+                    )}
+
                     <button
                         type="button"
                         onClick={handleCopy}
@@ -182,6 +199,16 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
 
+    // Sliding window timer for dynamic real-time throughput decay
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setNow(Date.now());
+        }, 1000);
+        return () => clearInterval(interval);
+    }, []);
+
     const activeConn = connections.find((c) => c.id === activeConnectionId);
     const subscriptions = activeConn?.subscriptions || [];
 
@@ -202,12 +229,40 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
         return counts;
     }, [activeConnectionId, messages, replayMessages, isReplaying]);
 
+    // Aggregate real-time message frequency (msg/s) per topic over a sliding 5s window
+    const topicRates = useMemo(() => {
+        const countsInWindow = new Map<string, number>();
+        if (!activeConnectionId) return new Map<string, number>();
+
+        const msgs = isReplaying[activeConnectionId]
+            ? (replayMessages[activeConnectionId] || [])
+            : (messages[activeConnectionId] || []);
+
+        const windowSec = 5;
+        const windowMs = windowSec * 1000;
+
+        for (const msg of msgs) {
+            if (!msg || !msg.topic || !msg.timestamp) continue;
+            const msgTime = new Date(msg.timestamp).getTime();
+            if (now - msgTime <= windowMs) {
+                countsInWindow.set(msg.topic, (countsInWindow.get(msg.topic) || 0) + 1);
+            }
+        }
+
+        const rates = new Map<string, number>();
+        for (const [topic, count] of countsInWindow.entries()) {
+            rates.set(topic, count / windowSec);
+        }
+        return rates;
+    }, [activeConnectionId, messages, replayMessages, isReplaying, now]);
+
     // Build the hierarchical topic tree
     const rootTree = useMemo(() => {
         const root: TopicNode = {
             name: 'root',
             fullPath: '',
             count: 0,
+            rate: 0,
             children: {},
         };
 
@@ -228,6 +283,7 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
                         name: part || '/',
                         fullPath: currentPath,
                         count: 0,
+                        rate: 0,
                         children: {},
                         isSubscription: subscriptionSet.has(currentPath),
                     };
@@ -238,10 +294,12 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
             }
         }
 
-        // 2. Insert message topics and accumulate counts
+        // 2. Insert message topics and accumulate counts & rates
         for (const [topic, count] of topicCounts.entries()) {
             if (!topic) continue;
             root.count += count;
+            const rate = topicRates.get(topic) || 0;
+            root.rate += rate;
             const parts = topic.split('/');
             let current = root;
             let currentPath = '';
@@ -254,17 +312,19 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
                         name: part || '/',
                         fullPath: currentPath,
                         count: 0,
+                        rate: 0,
                         children: {},
                         isSubscription: subscriptionSet.has(currentPath),
                     };
                 }
                 current = current.children[part];
                 current.count += count;
+                current.rate += rate;
             }
         }
 
         return root;
-    }, [subscriptions, topicCounts]);
+    }, [subscriptions, topicCounts, topicRates]);
 
     // Recursive search filter function
     const filterTree = useCallback((node: TopicNode, query: string): TopicNode | null => {
@@ -416,12 +476,23 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
                         <ListFilter className="w-3.5 h-3.5 text-primary shrink-0" />
                         <span className="font-mono text-xs">All Topics</span>
                     </div>
-                    <Badge
-                        variant="outline"
-                        className="h-4 px-1 py-0 text-[9px] font-mono text-primary border-primary/30 bg-primary/10"
-                    >
-                        {rootTree.count}
-                    </Badge>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        {rootTree.rate > 0 && (
+                            <span
+                                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-mono text-emerald-400 font-medium shrink-0"
+                                title={`${rootTree.rate >= 10 ? Math.round(rootTree.rate) : rootTree.rate.toFixed(1)} msg/s total`}
+                            >
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                <span>{formatRate(rootTree.rate)}</span>
+                            </span>
+                        )}
+                        <Badge
+                            variant="outline"
+                            className="h-4 px-1 py-0 text-[9px] font-mono text-primary border-primary/30 bg-primary/10"
+                        >
+                            {rootTree.count}
+                        </Badge>
+                    </div>
                 </div>
 
                 {selectedTopicFilter && (
