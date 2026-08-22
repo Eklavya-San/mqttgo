@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import './App.css';
 import { useMqttStore } from './store/useMqttStore';
-import SideNavBar from './components/SideNavBar';
+import AppSidebar from './components/AppSidebar';
 import ConnectionSidebar from './components/ConnectionSidebar';
 import SubscriptionSidebar from './components/SubscriptionSidebar';
 import MessageStream from './components/MessageStream';
@@ -44,8 +44,8 @@ function App() {
         <TooltipProvider delayDuration={200}>
             <div className="bg-surface text-on-surface font-body overflow-hidden h-screen flex flex-col">
                 <div className="flex flex-1 overflow-hidden">
-                    {/* 1st Column: Icons */}
-                    <SideNavBar />
+                    {/* 1st Column: App Sidebar */}
+                    <AppSidebar />
                     
                     {/* Main Content */}
                     <main className="flex-1 flex flex-col bg-surface overflow-hidden relative">
