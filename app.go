@@ -24,7 +24,7 @@ type App struct {
 	db       *storage.DBStorage
 }
 
-const AppVersion = "1.0.0"
+const AppVersion = "1.1.0"
 
 // NewApp creates a new App application struct
 func NewApp() *App {
