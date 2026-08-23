@@ -8,6 +8,7 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 interface SubscribeModalProps {
     onClose: () => void;
@@ -28,48 +29,48 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ onClose, onSave }) => {
         <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="max-w-md">
                 <DialogHeader>
-                    <DialogTitle className="text-tertiary">Target Topic Stream</DialogTitle>
+                    <DialogTitle className="text-foreground">Subscribe to Topic</DialogTitle>
                     <DialogDescription>
                         Subscribe to an MQTT topic filter with a selected Quality of Service level.
                     </DialogDescription>
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="space-y-1">
-                        <label htmlFor="subscribe-topic" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                    <div className="space-y-1.5">
+                        <label htmlFor="subscribe-topic" className="text-xs font-medium text-foreground block">
                             Topic Filter
                         </label>
-                        <input 
+                        <Input 
                             id="subscribe-topic"
                             name="topic"
-                            className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-tertiary transition-colors" 
+                            className="font-mono text-xs" 
                             value={topic} 
                             onChange={(e) => setTopic(e.target.value)} 
-                            placeholder="e.g. factory/line4/#" 
+                            placeholder="e.g. factory/line4/# or sensors/+/temperature" 
                             required 
                             autoFocus
                         />
-                        <p className="text-[10px] text-outline">
-                            Wildcards: <span className="text-tertiary font-mono font-bold">+</span> (single-level) and <span className="text-tertiary font-mono font-bold">#</span> (multi-level).
+                        <p className="text-[10px] text-muted-foreground">
+                            Wildcards: <span className="font-mono font-bold text-primary">+</span> (single-level) and <span className="font-mono font-bold text-primary">#</span> (multi-level).
                         </p>
                     </div>
                     
-                    <div className="space-y-1">
-                        <label htmlFor="subscribe-qos" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                    <div className="space-y-1.5">
+                        <label htmlFor="subscribe-qos" className="text-xs font-medium text-foreground block">
                             Quality of Service (QoS)
                         </label>
                         <select 
                             id="subscribe-qos"
                             name="qos"
-                            className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-tertiary transition-colors appearance-none" 
+                            className="flex h-8 w-full rounded-md border border-input bg-background px-3 py-1 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring" 
                             value={qos} 
                             onChange={(e) => setQos(parseInt(e.target.value))}
                         >
-                            <option value={0}>0 - Minimal (At most once)</option>
-                            <option value={1}>1 - Guaranteed (At least once)</option>
-                            <option value={2}>2 - Precise (Exactly once)</option>
+                            <option value={0}>0 - At most once (Fastest, no ACK)</option>
+                            <option value={1}>1 - At least once (Guaranteed with ACK)</option>
+                            <option value={2}>2 - Exactly once (Four-step handshake)</option>
                         </select>
-                        <p className="text-[10px] text-outline">
+                        <p className="text-[10px] text-muted-foreground">
                             {qos === 0 && 'QoS 0: Best-effort message delivery without acknowledgment.'}
                             {qos === 1 && 'QoS 1: Guaranteed delivery with PUBACK acknowledgment.'}
                             {qos === 2 && 'QoS 2: Exactly-once delivery via two-phase handshake.'}
@@ -80,15 +81,16 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ onClose, onSave }) => {
                         <Button 
                             type="button" 
                             variant="outline" 
+                            size="sm"
                             onClick={onClose}
                         >
                             Cancel
                         </Button>
                         <Button 
                             type="submit" 
-                            className="bg-gradient-to-br from-tertiary to-tertiary-container text-on-tertiary hover:brightness-110 border-0"
+                            size="sm"
                         >
-                            Attach Stream
+                            Subscribe
                         </Button>
                     </DialogFooter>
                 </form>

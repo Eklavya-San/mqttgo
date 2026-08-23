@@ -9,12 +9,30 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Zap } from 'lucide-react';
 
 interface ConnectionModalProps {
     onClose: () => void;
     onSave: (config: mqtt.ConnectionConfig) => void;
     initialConfig?: mqtt.ConnectionConfig;
 }
+
+interface SandboxPreset {
+    name: string;
+    host: string;
+    port: number;
+    protocol: 'tcp' | 'tls' | 'ws' | 'wss';
+    description: string;
+}
+
+const PRESETS: SandboxPreset[] = [
+    { name: 'Localhost', host: 'localhost', port: 1883, protocol: 'tcp', description: 'Local Mosquitto / EMQX' },
+    { name: 'HiveMQ Public', host: 'broker.hivemq.com', port: 1883, protocol: 'tcp', description: 'Public sandbox' },
+    { name: 'EMQX Public', host: 'broker.emqx.io', port: 1883, protocol: 'tcp', description: 'Public sandbox' },
+    { name: 'Mosquitto Test', host: 'test.mosquitto.org', port: 1883, protocol: 'tcp', description: 'Eclipse test broker' },
+];
 
 const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, initialConfig }) => {
     const [config, setConfig] = useState<Partial<mqtt.ConnectionConfig>>(initialConfig || {
@@ -29,6 +47,17 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
     });
 
     const isEditing = !!initialConfig;
+
+    const handleApplyPreset = (preset: SandboxPreset) => {
+        setConfig(prev => ({
+            ...prev,
+            name: preset.name,
+            host: preset.host,
+            port: preset.port,
+            protocol: preset.protocol,
+            clientId: `mqttgo_${Math.random().toString(36).substring(7)}`,
+        }));
+    };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
@@ -62,16 +91,38 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
                     </DialogDescription>
                 </DialogHeader>
 
+                {!isEditing && (
+                    <div className="space-y-1.5 p-3 rounded-lg border border-border bg-card/60">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                            <Zap className="w-3.5 h-3.5 text-amber-500" />
+                            <span>Quick Presets</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                            {PRESETS.map((p) => (
+                                <button
+                                    key={p.name}
+                                    type="button"
+                                    onClick={() => handleApplyPreset(p)}
+                                    className="px-2 py-1 text-xs font-medium rounded-md border border-border bg-background hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer text-left"
+                                >
+                                    <span className="font-semibold">{p.name}</span>
+                                    <span className="text-[10px] text-muted-foreground ml-1.5 font-mono">{p.host}:{p.port}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1">
-                            <label htmlFor="conn-name" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                            <label htmlFor="conn-name" className="text-xs font-medium text-foreground block">
                                 Broker Name
                             </label>
-                            <input 
+                            <Input 
                                 id="conn-name"
                                 name="name" 
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                className="text-xs font-mono" 
                                 value={config.name || ''} 
                                 onChange={handleChange} 
                                 placeholder="e.g. Local Mosquitto"
@@ -80,13 +131,13 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
                             />
                         </div>
                         <div className="space-y-1">
-                            <label htmlFor="conn-protocol" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                            <label htmlFor="conn-protocol" className="text-xs font-medium text-foreground block">
                                 Protocol
                             </label>
                             <select 
                                 id="conn-protocol"
                                 name="protocol" 
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors appearance-none" 
+                                className="flex h-8 w-full rounded-md border border-input bg-background px-3 py-1 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring" 
                                 value={config.protocol || 'tcp'} 
                                 onChange={handleChange}
                             >
@@ -100,13 +151,13 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
                     
                     <div className="grid grid-cols-3 gap-3">
                         <div className="col-span-2 space-y-1">
-                            <label htmlFor="conn-host" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                            <label htmlFor="conn-host" className="text-xs font-medium text-foreground block">
                                 Host Address
                             </label>
-                            <input 
+                            <Input 
                                 id="conn-host"
                                 name="host" 
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                className="text-xs font-mono" 
                                 value={config.host || ''} 
                                 onChange={handleChange} 
                                 placeholder="localhost or broker.hivemq.com"
@@ -114,14 +165,14 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
                             />
                         </div>
                         <div className="space-y-1">
-                            <label htmlFor="conn-port" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                            <label htmlFor="conn-port" className="text-xs font-medium text-foreground block">
                                 Port
                             </label>
-                            <input 
+                            <Input 
                                 id="conn-port"
                                 name="port" 
                                 type="number" 
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                className="text-xs font-mono" 
                                 value={config.port ?? 1883} 
                                 onChange={handleChange} 
                                 required 
@@ -131,13 +182,13 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
                     
                     <div className="grid grid-cols-3 gap-3">
                         <div className="space-y-1">
-                            <label htmlFor="conn-version" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                            <label htmlFor="conn-version" className="text-xs font-medium text-foreground block">
                                 MQTT Version
                             </label>
                             <select 
                                 id="conn-version"
                                 name="version" 
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors appearance-none" 
+                                className="flex h-8 w-full rounded-md border border-input bg-background px-3 py-1 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring" 
                                 value={config.version || '5.0'} 
                                 onChange={handleChange}
                             >
@@ -146,13 +197,13 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
                             </select>
                         </div>
                         <div className="col-span-2 space-y-1">
-                            <label htmlFor="conn-client-id" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                            <label htmlFor="conn-client-id" className="text-xs font-medium text-foreground block">
                                 Client ID
                             </label>
-                            <input 
+                            <Input 
                                 id="conn-client-id"
                                 name="clientId" 
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                className="text-xs font-mono" 
                                 value={config.clientId || ''} 
                                 onChange={handleChange} 
                                 placeholder="Unique client identifier"
@@ -163,27 +214,27 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
 
                     <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1">
-                            <label htmlFor="conn-username" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
-                                Username <span className="text-outline/60 text-[9px] lowercase font-normal">(optional)</span>
+                            <label htmlFor="conn-username" className="text-xs font-medium text-foreground block">
+                                Username <span className="text-muted-foreground text-[10px] font-normal">(optional)</span>
                             </label>
-                            <input 
+                            <Input 
                                 id="conn-username"
                                 name="username" 
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                className="text-xs font-mono" 
                                 value={config.username || ''} 
                                 onChange={handleChange} 
                                 placeholder="Username"
                             />
                         </div>
                         <div className="space-y-1">
-                            <label htmlFor="conn-password" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
-                                Password <span className="text-outline/60 text-[9px] lowercase font-normal">(optional)</span>
+                            <label htmlFor="conn-password" className="text-xs font-medium text-foreground block">
+                                Password <span className="text-muted-foreground text-[10px] font-normal">(optional)</span>
                             </label>
-                            <input 
+                            <Input 
                                 id="conn-password"
                                 name="password" 
                                 type="password" 
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                className="text-xs font-mono" 
                                 value={config.password || ''} 
                                 onChange={handleChange} 
                                 placeholder="••••••••"
@@ -193,14 +244,14 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
 
                     <div className="grid grid-cols-2 gap-3 items-center">
                         <div className="space-y-1">
-                            <label htmlFor="conn-keepalive" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                            <label htmlFor="conn-keepalive" className="text-xs font-medium text-foreground block">
                                 Keep Alive (seconds)
                             </label>
-                            <input 
+                            <Input 
                                 id="conn-keepalive"
                                 name="keepAlive" 
                                 type="number" 
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                className="text-xs font-mono" 
                                 value={config.keepAlive ?? 60} 
                                 onChange={handleChange} 
                             />
@@ -210,91 +261,82 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
                                 id="conn-cleansession"
                                 name="cleanSession" 
                                 type="checkbox" 
-                                className="h-4 w-4 rounded border-outline-variant/30 bg-surface-container-lowest text-primary focus:ring-primary focus:ring-offset-0 cursor-pointer accent-primary" 
+                                className="h-4 w-4 rounded border-border bg-background text-primary focus:ring-ring cursor-pointer" 
                                 checked={config.cleanSession ?? true} 
                                 onChange={handleCheckboxChange} 
                             />
-                            <label htmlFor="conn-cleansession" className="text-xs text-on-surface select-none cursor-pointer">
+                            <label htmlFor="conn-cleansession" className="text-xs text-foreground select-none cursor-pointer">
                                 Clean Session / Clean Start
                             </label>
                         </div>
                     </div>
 
                     {(config.protocol === 'tls' || config.protocol === 'wss') && (
-                        <div className="space-y-3 p-3 bg-surface-container-lowest/50 rounded-sm border border-outline-variant/10">
+                        <div className="space-y-3 p-3 bg-muted/40 rounded-lg border border-border">
                             <div className="flex items-center justify-between">
-                                <h4 className="text-[10px] font-black text-primary uppercase tracking-widest">TLS / SSL Configuration</h4>
-                                <span className="text-[9px] text-outline font-mono">mTLS & CA Options</span>
+                                <h4 className="text-xs font-semibold text-foreground">TLS / SSL Configuration</h4>
+                                <span className="text-[10px] text-muted-foreground font-mono">mTLS & CA Options</span>
                             </div>
                             <div className="space-y-1">
-                                <label htmlFor="conn-ca-file" className="text-[9px] font-bold text-outline uppercase tracking-wider block">
+                                <label htmlFor="conn-ca-file" className="text-xs font-medium text-foreground block">
                                     CA File Path
                                 </label>
-                                <input 
+                                <Input 
                                     id="conn-ca-file"
                                     name="caFile" 
                                     placeholder="/path/to/ca.crt"
-                                    className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-1.5 text-[11px] text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                    className="text-xs font-mono" 
                                     value={config.caFile || ''} 
                                     onChange={handleChange} 
                                 />
-                                <p className="text-[9px] text-outline">
+                                <p className="text-[10px] text-muted-foreground">
                                     Root Certificate Authority file for verifying custom or self-signed certificates.
                                 </p>
                             </div>
                             <div className="grid grid-cols-2 gap-2">
                                 <div className="space-y-1">
-                                    <label htmlFor="conn-cert-file" className="text-[9px] font-bold text-outline uppercase tracking-wider block">
+                                    <label htmlFor="conn-cert-file" className="text-xs font-medium text-foreground block">
                                         Client Certificate
                                     </label>
-                                    <input 
+                                    <Input 
                                         id="conn-cert-file"
                                         name="certFile" 
                                         placeholder="/path/to/client.crt"
-                                        className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-1.5 text-[11px] text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                        className="text-xs font-mono" 
                                         value={config.certFile || ''} 
                                         onChange={handleChange} 
                                     />
-                                    <p className="text-[9px] text-outline">
-                                        Client certificate for mutual TLS.
-                                    </p>
                                 </div>
                                 <div className="space-y-1">
-                                    <label htmlFor="conn-key-file" className="text-[9px] font-bold text-outline uppercase tracking-wider block">
+                                    <label htmlFor="conn-key-file" className="text-xs font-medium text-foreground block">
                                         Client Key
                                     </label>
-                                    <input 
+                                    <Input 
                                         id="conn-key-file"
                                         name="keyFile" 
                                         placeholder="/path/to/client.key"
-                                        className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-1.5 text-[11px] text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                        className="text-xs font-mono" 
                                         value={config.keyFile || ''} 
                                         onChange={handleChange} 
                                     />
-                                    <p className="text-[9px] text-outline">
-                                        Client private key for mutual TLS.
-                                    </p>
                                 </div>
                             </div>
                         </div>
                     )}
 
                     {(config.protocol === 'ws' || config.protocol === 'wss') && (
-                        <div className="space-y-1 p-3 bg-surface-container-lowest/50 rounded-sm border border-outline-variant/10">
-                            <label htmlFor="conn-ws-path" className="text-[10px] font-bold text-outline uppercase tracking-wider block">
+                        <div className="space-y-1 p-3 bg-muted/40 rounded-lg border border-border">
+                            <label htmlFor="conn-ws-path" className="text-xs font-medium text-foreground block">
                                 WebSocket Path
                             </label>
-                            <input 
+                            <Input 
                                 id="conn-ws-path"
                                 name="wsPath" 
                                 placeholder="/mqtt"
-                                className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-sm px-3 py-2 text-sm text-on-surface font-mono focus:outline-none focus:border-primary transition-colors" 
+                                className="text-xs font-mono" 
                                 value={config.wsPath ?? '/mqtt'} 
                                 onChange={handleChange} 
                             />
-                            <p className="text-[9px] text-outline">
-                                WebSocket endpoint path on the broker (e.g. <code className="text-primary font-mono">/mqtt</code> or <code className="text-primary font-mono">/ws</code>).
-                            </p>
                         </div>
                     )}
                     

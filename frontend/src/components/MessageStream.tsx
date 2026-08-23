@@ -8,6 +8,14 @@ import {
     ContextMenuItem,
     ContextMenuSeparator,
 } from '@/components/ui/context-menu';
+import {
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -27,6 +35,7 @@ import {
     ExternalLink,
     HelpCircle,
     X,
+    Database,
 } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { parseFilterQuery, matchesFilter, removeTokenFromQuery } from '@/lib/filterQuery';
@@ -67,15 +76,15 @@ const DirectionIndicator = ({ direction }: { direction?: 'incoming' | 'outgoing'
     const isOut = direction === 'outgoing';
     if (isOut) {
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-blue-400 shrink-0 select-none">
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-blue-500 shrink-0 select-none">
                 <span className="text-[9px] leading-none">▲</span>
                 OUT
             </span>
         );
     }
     return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-emerald-400 shrink-0 select-none">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+        <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-emerald-500 shrink-0 select-none">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             IN
         </span>
     );
@@ -86,7 +95,7 @@ const MessageStream = () => {
         messages, activeConnectionId, publish, clearMessages, exportMessages, 
         isPaused, togglePause, isReplaying, replayTimeRange, replayMessages,
         startReplay, stopReplay, setReplayTime, selectedTopicFilter, setSelectedTopicFilter,
-        searchFilter, setSearchFilter
+        searchFilter, setSearchFilter, bufferCapacity, setBufferCapacity
     } = useMqttStore();
     const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
     const [inspectingMsg, setInspectingMsg] = useState<any | null>(null);
@@ -122,6 +131,42 @@ const MessageStream = () => {
 
         return result;
     }, [messages, replayMessages, isReplaying, activeConnectionId, parsedFilter, selectedTopicFilter]);
+
+    // Keyboard navigation (ArrowUp, ArrowDown, Enter)
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            const tag = (document.activeElement?.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || document.activeElement?.getAttribute('contenteditable') === 'true') {
+                return;
+            }
+
+            if (activeMessages.length === 0) return;
+
+            const currentIndex = activeMessages.findIndex(m => m.id === selectedMsgId);
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                const nextIndex = currentIndex < activeMessages.length - 1 ? currentIndex + 1 : 0;
+                const nextMsg = activeMessages[nextIndex];
+                setSelectedMsgId(nextMsg.id);
+                virtuosoRef.current?.scrollToIndex({ index: nextIndex, align: 'center', behavior: 'auto' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                const prevIndex = currentIndex > 0 ? currentIndex - 1 : activeMessages.length - 1;
+                const prevMsg = activeMessages[prevIndex];
+                setSelectedMsgId(prevMsg.id);
+                virtuosoRef.current?.scrollToIndex({ index: prevIndex, align: 'center', behavior: 'auto' });
+            } else if (e.key === 'Enter' && selectedMsgId) {
+                const sel = activeMessages.find(m => m.id === selectedMsgId);
+                if (sel) {
+                    setInspectingMsg(sel);
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [activeMessages, selectedMsgId]);
 
     const handleReplayToggle = async () => {
         if (!activeConnectionId) return;
@@ -285,6 +330,38 @@ const MessageStream = () => {
                     )}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                    {/* Buffer Utilization / Capacity Limit Selector */}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-[11px] font-mono gap-1 text-muted-foreground hover:text-foreground border-border hover:bg-accent"
+                                title="RAM Buffer Limit"
+                            >
+                                <Database className="w-3.5 h-3.5 text-muted-foreground" />
+                                <span>{activeMessages.length}/{bufferCapacity}</span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuLabel className="text-[10px] uppercase font-mono text-muted-foreground">RAM Buffer Limit</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {[200, 500, 1000, 5000].map((cap) => (
+                                <DropdownMenuItem
+                                    key={cap}
+                                    onClick={() => {
+                                        setBufferCapacity(cap);
+                                        toast.info(`RAM buffer capacity set to ${cap} msgs`);
+                                    }}
+                                    className={cn("cursor-pointer font-mono text-xs justify-between", bufferCapacity === cap && "font-bold text-primary")}
+                                >
+                                    <span>{cap} messages</span>
+                                    {bufferCapacity === cap && <span>✓</span>}
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+
                     <Button 
                         variant="outline"
                         size="sm"
@@ -314,18 +391,18 @@ const MessageStream = () => {
                         onClick={handleTogglePause}
                         className={cn(
                             "h-7 px-2.5 text-xs gap-1.5 font-medium border-border",
-                            activeConnectionId && isPaused[activeConnectionId] ? "text-amber-400 border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20" : "hover:bg-accent"
+                            activeConnectionId && isPaused[activeConnectionId] ? "text-amber-500 border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20" : "hover:bg-accent"
                         )}
                         title={activeConnectionId && isPaused[activeConnectionId] ? "Resume Stream" : "Pause Stream"}
                     >
                         {activeConnectionId && isPaused[activeConnectionId] ? (
                             <>
-                                <Play className="w-3.5 h-3.5 text-emerald-400" />
+                                <Play className="w-3.5 h-3.5 text-emerald-500" />
                                 <span>Resume</span>
                             </>
                         ) : (
                             <>
-                                <Pause className="w-3.5 h-3.5 text-amber-400" />
+                                <Pause className="w-3.5 h-3.5 text-amber-500" />
                                 <span>Pause</span>
                             </>
                         )}

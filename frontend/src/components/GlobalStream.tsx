@@ -64,15 +64,15 @@ const DirectionIndicator = ({ direction }: { direction?: 'incoming' | 'outgoing'
     const isOut = direction === 'outgoing';
     if (isOut) {
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-blue-400 shrink-0 select-none">
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-blue-500 shrink-0 select-none">
                 <span className="text-[9px] leading-none">▲</span>
                 OUT
             </span>
         );
     }
     return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-emerald-400 shrink-0 select-none">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+        <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-emerald-500 shrink-0 select-none">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             IN
         </span>
     );

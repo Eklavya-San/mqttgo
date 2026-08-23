@@ -271,18 +271,18 @@ export const MessageDetailSheet: React.FC<MessageDetailSheetProps> = ({
                 className="w-full sm:max-w-xl p-0 flex flex-col gap-0 bg-background border-l border-border shadow-2xl h-full overflow-hidden text-foreground select-text"
             >
                 {/* Header */}
-                <div className="p-4 border-b border-border bg-card/60 flex flex-col gap-2.5 shrink-0 select-none">
+                <SheetHeader className="p-4 border-b border-border bg-card/60 flex flex-col gap-2.5 shrink-0 select-none text-left">
                     <div className="flex items-center justify-between gap-2 pr-6">
                         <div className="flex items-center gap-2 flex-wrap">
                             {/* Direction Badge */}
                             {isOutgoing ? (
-                                <Badge variant="outline" className="bg-blue-500/10 text-blue-400 border-blue-500/30 gap-1 font-mono text-[10px] h-5 px-2 font-medium">
-                                    <ArrowUpRight className="w-3 h-3 text-blue-400" />
+                                <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/30 gap-1 font-mono text-[10px] h-5 px-2 font-medium">
+                                    <ArrowUpRight className="w-3 h-3 text-blue-500" />
                                     OUTGOING
                                 </Badge>
                             ) : (
-                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 font-mono text-[10px] h-5 px-2 font-medium">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30 gap-1 font-mono text-[10px] h-5 px-2 font-medium">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                                     INCOMING
                                 </Badge>
                             )}
@@ -302,6 +302,9 @@ export const MessageDetailSheet: React.FC<MessageDetailSheetProps> = ({
                         </div>
                     </div>
 
+                    <SheetTitle className="sr-only">Message Inspector: {message.topic}</SheetTitle>
+                    <SheetDescription className="sr-only">Detailed inspection of payload, topic, and MQTT headers for {message.topic}</SheetDescription>
+
                     {/* Topic Row */}
                     <div className="flex items-center justify-between gap-2 bg-background/80 p-2 rounded-md border border-input">
                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -319,11 +322,11 @@ export const MessageDetailSheet: React.FC<MessageDetailSheetProps> = ({
                             className="h-6 px-2 text-[10px] font-mono gap-1 text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
                             title="Copy topic"
                         >
-                            {copiedTopic ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                            {copiedTopic ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                             <span>{copiedTopic ? 'Copied' : 'Copy'}</span>
                         </Button>
                     </div>
-                </div>
+                </SheetHeader>
 
                 {/* Metadata Grid */}
                 <div className="p-3 border-b border-border bg-muted/10 grid grid-cols-4 gap-2 text-xs font-mono shrink-0 select-none">

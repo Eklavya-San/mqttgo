@@ -84,11 +84,11 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
         <CommandSeparator />
         <CommandGroup heading="Views">
           <CommandItem onSelect={() => { setView('connections'); setOpen(false); }}>
-            <Radio className="mr-2 h-4 w-4 text-secondary" />
+            <Radio className="mr-2 h-4 w-4 text-primary" />
             <span>Broker View</span>
           </CommandItem>
           <CommandItem onSelect={() => { setView('global'); setOpen(false); }}>
-            <Globe className="mr-2 h-4 w-4 text-secondary" />
+            <Globe className="mr-2 h-4 w-4 text-primary" />
             <span>Global Multi-Broker Stream</span>
           </CommandItem>
         </CommandGroup>
@@ -127,7 +127,7 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
             toast.info('Filtered stream: Incoming Only (dir:in)');
             setOpen(false);
           }}>
-            <ArrowDownLeft className="mr-2 h-4 w-4 text-emerald-400" />
+            <ArrowDownLeft className="mr-2 h-4 w-4 text-emerald-500" />
             <span>Filter: Incoming Messages Only (`dir:in`)</span>
           </CommandItem>
           <CommandItem onSelect={() => {
@@ -136,7 +136,7 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
             toast.info('Filtered stream: Outgoing Only (dir:out)');
             setOpen(false);
           }}>
-            <ArrowUpRight className="mr-2 h-4 w-4 text-blue-400" />
+            <ArrowUpRight className="mr-2 h-4 w-4 text-blue-500" />
             <span>Filter: Outgoing Messages Only (`dir:out`)</span>
           </CommandItem>
           <CommandItem onSelect={() => {
@@ -145,7 +145,7 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
             toast.info('Filtered stream: Retained Messages Only (retain:true)');
             setOpen(false);
           }}>
-            <Bookmark className="mr-2 h-4 w-4 text-amber-400" />
+            <Bookmark className="mr-2 h-4 w-4 text-amber-500" />
             <span>Filter: Retained Messages Only (`retain:true`)</span>
           </CommandItem>
           <CommandItem onSelect={() => {
@@ -163,7 +163,7 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
             toast.info('Cleared stream filter');
             setOpen(false);
           }}>
-            <XCircle className="mr-2 h-4 w-4 text-rose-400" />
+            <XCircle className="mr-2 h-4 w-4 text-destructive" />
             <span>Clear Filter</span>
           </CommandItem>
         </CommandGroup>
@@ -199,7 +199,7 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
                 toast.info('Cleared message log');
                 setOpen(false);
               }}>
-                <Trash2 className="mr-2 h-4 w-4 text-tertiary" />
+                <Trash2 className="mr-2 h-4 w-4 text-destructive" />
                 <span>Clear Message Stream</span>
               </CommandItem>
             </>

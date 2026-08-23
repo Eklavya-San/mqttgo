@@ -62,10 +62,23 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
         statuses,
         publish,
         messages,
+        isPublisherOpen,
+        setPublisherOpen,
     } = useMqttStore();
 
     // Drawer collapse state
     const [isExpanded, setIsExpanded] = useState(true);
+
+    // Sync with global isPublisherOpen
+    useEffect(() => {
+        if (isPublisherOpen) {
+            setIsExpanded(true);
+            setPublisherOpen(false);
+            if (textareaRef.current) {
+                textareaRef.current.focus();
+            }
+        }
+    }, [isPublisherOpen, setPublisherOpen]);
 
     // Form state
     const [topic, setTopic] = useState('test/topic');

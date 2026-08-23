@@ -103,16 +103,16 @@ const TreeNode: React.FC<TreeNodeProps> = ({
                     {/* Folder / Hash Icon */}
                     {hasChildren ? (
                         isExpanded ? (
-                            <FolderOpen className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                            <FolderOpen className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                         ) : (
-                            <Folder className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                            <Folder className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                         )
                     ) : (
                         <Hash className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     )}
 
                     {/* Topic Segment Name */}
-                    <span className="font-mono text-[11px] truncate" title={node.fullPath}>
+                    <span className="font-mono text-[11px] truncate text-foreground" title={node.fullPath}>
                         {node.name}
                     </span>
 
@@ -128,10 +128,10 @@ const TreeNode: React.FC<TreeNodeProps> = ({
                 <div className="flex items-center gap-1.5 shrink-0">
                     {node.rate > 0 && (
                         <span
-                            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-mono font-medium text-emerald-400 shrink-0"
+                            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-mono font-medium text-emerald-500 shrink-0"
                             title={`${node.rate >= 10 ? Math.round(node.rate) : node.rate.toFixed(1)} msg/s`}
                         >
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                             <span>{formatRate(node.rate)}</span>
                         </span>
                     )}
@@ -139,12 +139,12 @@ const TreeNode: React.FC<TreeNodeProps> = ({
                     <button
                         type="button"
                         onClick={handleCopy}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-muted-foreground hover:text-foreground transition-opacity"
+                        className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-muted-foreground hover:text-foreground transition-opacity cursor-pointer"
                         title="Copy full topic path"
                         aria-label="Copy topic"
                     >
                         {copied ? (
-                            <Check className="w-3 h-3 text-emerald-400" />
+                            <Check className="w-3 h-3 text-emerald-500" />
                         ) : (
                             <Copy className="w-3 h-3" />
                         )}
