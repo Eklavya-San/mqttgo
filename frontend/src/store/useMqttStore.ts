@@ -16,16 +16,27 @@ interface Message {
   properties?: any;
 }
 
+export type ThemeMode = 'light' | 'dark' | 'oled' | 'system';
+
 interface ConnectionState {
   connections: mqtt.ConnectionConfig[];
   activeConnectionId: string | null;
   messages: Record<string, Message[]>;
   statuses: Record<string, string>;
+  connectionErrors: Record<string, string>;
   isPaused: Record<string, boolean>;
   globalPaused: boolean;
   isReplaying: Record<string, boolean>;
   replayTimeRange: Record<string, any>;
   replayMessages: Record<string, Message[]>;
+  bufferCapacity: number;
+  setBufferCapacity: (capacity: number) => void;
+
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+
+  isPublisherOpen: boolean;
+  setPublisherOpen: (open: boolean) => void;
 
   setConnections: (connections: mqtt.ConnectionConfig[]) => void;
   setActiveConnection: (id: string | null) => void;
@@ -134,16 +145,69 @@ function clearConnectionListeners(connectionId: string) {
   }
 }
 
+function applyTheme(theme: ThemeMode) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.classList.remove('dark', 'theme-oled');
+  
+  if (theme === 'oled') {
+    root.classList.add('dark', 'theme-oled');
+  } else if (theme === 'dark') {
+    root.classList.add('dark');
+  } else if (theme === 'light') {
+    // Light is default :root
+  } else if (theme === 'system') {
+    const isDark = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (isDark) {
+      root.classList.add('dark');
+    }
+  }
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('mqttgo-theme', theme);
+  }
+}
+
+// Initialize theme on script evaluation
+const initialTheme: ThemeMode = (typeof localStorage !== 'undefined' && (localStorage.getItem('mqttgo-theme') as ThemeMode)) || 'dark';
+applyTheme(initialTheme);
+
+// Attach media query listener for system theme
+if (typeof window !== 'undefined' && window.matchMedia) {
+  try {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    mediaQuery.addEventListener('change', () => {
+      const currentStored = (localStorage.getItem('mqttgo-theme') as ThemeMode) || 'dark';
+      if (currentStored === 'system') {
+        applyTheme('system');
+      }
+    });
+  } catch (e) {
+    // Older browser fallback
+  }
+}
+
 export const useMqttStore = create<ConnectionState>((set, get) => ({
   connections: [],
   activeConnectionId: null,
   messages: {},
   statuses: {},
+  connectionErrors: {},
   isPaused: {},
   globalPaused: false,
   isReplaying: {},
   replayTimeRange: {},
   replayMessages: {},
+  bufferCapacity: 500,
+  setBufferCapacity: (capacity: number) => set({ bufferCapacity: capacity }),
+
+  theme: initialTheme,
+  setTheme: (theme: ThemeMode) => {
+    applyTheme(theme);
+    set({ theme });
+  },
+
+  isPublisherOpen: false,
+  setPublisherOpen: (open: boolean) => set({ isPublisherOpen: open }),
 
   selectedTopicFilter: null,
   setSelectedTopicFilter: (topic) => set({ selectedTopicFilter: topic }),
@@ -160,8 +224,8 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   },
   addMessage: (connectionId, message) => set((state) => {
       const currentMsgs = state.messages[connectionId] || [];
-      // Keep only last 200 messages in RAM for extreme optimization
-      const updatedMsgs = [...currentMsgs, message].slice(-200);
+      const capacity = state.bufferCapacity || 500;
+      const updatedMsgs = [...currentMsgs, message].slice(-capacity);
       return {
           messages: {
               ...state.messages,
@@ -171,7 +235,8 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   }),
   batchMessages: (connectionId, newMessages) => set((state) => {
       const currentMsgs = state.messages[connectionId] || [];
-      const updatedMsgs = [...currentMsgs, ...newMessages].slice(-200);
+      const capacity = state.bufferCapacity || 500;
+      const updatedMsgs = [...currentMsgs, ...newMessages].slice(-capacity);
       return {
           messages: {
               ...state.messages,
@@ -330,6 +395,7 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
         : [...state.connections, config]) as any,
       activeConnectionId: config.id,
       statuses: { ...state.statuses, [config.id]: "CONNECTING" },
+      connectionErrors: { ...state.connectionErrors, [config.id]: "" },
     }));
 
     try {
@@ -353,9 +419,13 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
       } catch (saveErr) {
         console.error("Save connections error:", saveErr);
       }
-    } catch (err) {
+    } catch (err: any) {
+      const errorMsg = err?.message || String(err) || "Failed to connect to broker";
       console.error("Connect error:", err);
-      get().setStatus(config.id, "ERROR");
+      set((state) => ({
+        statuses: { ...state.statuses, [config.id]: "ERROR" },
+        connectionErrors: { ...state.connectionErrors, [config.id]: errorMsg },
+      }));
       clearConnectionListeners(config.id);
     }
   },
