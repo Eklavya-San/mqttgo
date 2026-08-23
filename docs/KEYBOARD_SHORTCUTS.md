@@ -1,4 +1,4 @@
-# MQTTGo Keyboard Shortcuts Reference ⌨️
+# MQTTGo Keyboard Shortcuts Reference
 
 Boost your debugging speed and workflow with built-in keyboard shortcuts.
 
@@ -30,9 +30,9 @@ Boost your debugging speed and workflow with built-in keyboard shortcuts.
 | Action | Shortcut |
 | :--- | :--- |
 | **Scroll to Latest Messages** | <kbd>Home</kbd> / Click Stream Status Badge |
-| **Copy Message Payload** | Right-click message row → Select **Copy Payload** |
+| **Copy Message Payload** | Right-click message row -> Select **Copy Payload** |
 | **Inspect Message Details** | Click message row to open slide-over detail sheet |
-| **Filter by Clicked Topic** | Right-click message row → Select **Filter by Topic** |
+| **Filter by Clicked Topic** | Right-click message row -> Select **Filter by Topic** |
 
 ---
 

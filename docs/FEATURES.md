@@ -1,6 +1,6 @@
-# MQTTGo Feature Guide 📖
+# MQTTGo Feature Guide
 
-**MQTTGo** is an industrial-grade, ultra-lightweight MQTT monitoring and debugging desktop suite. This guide explores the core features, workflows, and advanced capabilities available in MQTTGo.
+MQTTGo is an industrial-grade, ultra-lightweight MQTT monitoring and debugging desktop suite. This guide explores the core features, workflows, and advanced capabilities available in MQTTGo.
 
 ---
 
@@ -26,7 +26,7 @@ Switch instantly between four purpose-built themes to match your environment:
 | **OLED Black** | Pure black (`#000000`) background with ultra-high contrast | OLED screens & battery saving |
 | **Light Mode** | Crisp, high-clarity daylight theme with clean borders | Bright environments & presentations |
 
-> **Tip:** Toggle themes instantly using the bottom-left theme button or via the Command Palette (`⌘K` → `Theme`).
+> **Tip:** Toggle themes instantly using the bottom-left theme button or via the Command Palette (`⌘K` -> `Theme`).
 
 ---
 
@@ -63,7 +63,7 @@ Click **Publish** or press `⌘P` to open the publisher drawer:
 
 - **Topic Input:** Topic path with auto-completion from recently used topics.
 - **Smart JSON Editor:**
-  - Live JSON validation indicator (`✓ Valid JSON` / `⚠ Invalid JSON`)
+  - Live JSON validation indicator (`Valid JSON` / `Invalid JSON`)
   - Payload byte counter
   - One-click **Format JSON** beautifier
   - Built-in payload templates / snippets

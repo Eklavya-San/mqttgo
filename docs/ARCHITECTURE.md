@@ -1,4 +1,4 @@
-# MQTTGo System Architecture 🏗️
+# MQTTGo System Architecture
 
 This document outlines the technical architecture, data pipelines, and design decisions behind **MQTTGo**.
 
@@ -70,6 +70,6 @@ This document outlines the technical architecture, data pipelines, and design de
 | Problem | Electron-based Tools | MQTTGo Solution |
 | :--- | :--- | :--- |
 | **Idle Memory Footprint** | 300MB – 600MB+ | **~4MB – 15MB** (Native Webview + Go) |
-| **Active Traffic Memory** | Linear growth with message volume | **Ring buffer in RAM (500 items max)** + indexed SQLite offloading |
+| **Active Heavy Stream RAM** | Linear growth with message volume | **Ring buffer in RAM (500 items max)** + indexed SQLite offloading |
 | **High Frequency Floods (>1000 msg/s)** | UI freezes & DOM crashes | **Virtualized rendering** (`react-virtuoso`) + batched IPC events |
 | **Startup Latency** | 2s – 5s cold start | **<200ms instant startup** |
