@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useMqttStore } from '../store/useMqttStore';
 import { Virtuoso } from 'react-virtuoso';
 import {
@@ -29,6 +29,7 @@ import {
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { parseFilterQuery, matchesFilter, removeTokenFromQuery } from '@/lib/filterQuery';
 import MessageDetailSheet from './MessageDetailSheet';
+import { pendingPublisherLoad } from './PublisherDrawer';
 
 function formatTimestamp(isoString: string): string {
     const d = new Date(isoString);
@@ -81,12 +82,27 @@ const DirectionIndicator = ({ direction }: { direction?: 'incoming' | 'outgoing'
 const GlobalStream = () => {
     const { 
         messages, connections, clearMessages, globalPaused, toggleGlobalPause, 
-        setActiveConnection, setView, searchFilter, setSearchFilter 
+        setActiveConnection, setView, searchFilter, setSearchFilter
     } = useMqttStore();
     const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
     const [inspectingMsg, setInspectingMsg] = useState<any | null>(null);
     const [formattedMsgs, setFormattedMsgs] = useState<Record<string, string>>({});
     const virtuosoRef = useRef<any>(null);
+
+    // Prune formattedMsgs cache: drop entries whose ids are no longer in any
+    // connection's message list so the record cannot grow unboundedly.
+    useEffect(() => {
+        const activeIds = new Set(Object.values(messages).flatMap((msgs) => msgs.map((m) => m.id)));
+        setFormattedMsgs((prev) => {
+            const keys = Object.keys(prev);
+            if (keys.every((k) => activeIds.has(k))) return prev;
+            const next: Record<string, string> = {};
+            for (const k of keys) {
+                if (activeIds.has(k)) next[k] = prev[k];
+            }
+            return next;
+        });
+    }, [messages]);
 
     const parsedFilter = useMemo(() => parseFilterQuery(searchFilter), [searchFilter]);
 
@@ -287,9 +303,13 @@ const GlobalStream = () => {
                             };
 
                             const handleLoadIntoPublisher = () => {
+                                if (!msg.connId) return;
+                                // Hand topic/payload off to the PublisherDrawer in the
+                                // connections view instead of dropping them.
+                                pendingPublisherLoad.current = { topic: msg.topic, payload: currentPayload, qos: msg.qos, retain: msg.retain };
                                 setActiveConnection(msg.connId);
                                 setView('connections');
-                                toast.info(`Switched to ${msg.connName} connection`);
+                                toast.info(`Switched to ${msg.connName} connection and loaded message into publisher`);
                             };
 
                             const handlePrettify = () => {

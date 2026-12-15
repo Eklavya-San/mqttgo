@@ -186,9 +186,13 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
                 <History className="mr-2 h-4 w-4 text-primary" />
                 <span>Toggle Timeline Replay</span>
               </CommandItem>
-              <CommandItem onSelect={() => {
-                exportMessages(activeConnectionId, 'csv');
-                toast.success('Exporting messages to CSV');
+              <CommandItem onSelect={async () => {
+                try {
+                  await exportMessages(activeConnectionId, 'csv');
+                  toast.success('Exporting messages to CSV');
+                } catch (err: any) {
+                  toast.error(`Export failed: ${err?.message || err}`);
+                }
                 setOpen(false);
               }}>
                 <Download className="mr-2 h-4 w-4 text-primary" />

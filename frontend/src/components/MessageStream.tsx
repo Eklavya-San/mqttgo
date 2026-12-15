@@ -103,6 +103,21 @@ const MessageStream = () => {
     const virtuosoRef = useRef<any>(null);
     const publisherRef = useRef<PublisherDrawerRef>(null);
 
+    // Prune formattedMsgs cache: drop entries whose ids are no longer in the
+    // message list so the record cannot grow unboundedly.
+    useEffect(() => {
+        const activeIds = new Set((messages[activeConnectionId || ''] || []).map((m) => m.id));
+        setFormattedMsgs((prev) => {
+            const keys = Object.keys(prev);
+            if (keys.every((k) => activeIds.has(k))) return prev;
+            const next: Record<string, string> = {};
+            for (const k of keys) {
+                if (activeIds.has(k)) next[k] = prev[k];
+            }
+            return next;
+        });
+    }, [messages, activeConnectionId]);
+
     // Replay Slider State
     const [sliderValue, setSliderValue] = useState(0);
 
@@ -174,10 +189,13 @@ const MessageStream = () => {
             stopReplay(activeConnectionId);
             toast.info("Timeline replay stopped");
         } else {
-            await startReplay(activeConnectionId);
-            const range = replayTimeRange[activeConnectionId];
-            if (range) setSliderValue(range.end);
-            toast.info("Timeline replay started");
+            const range = await startReplay(activeConnectionId);
+            if (range) {
+                setSliderValue(range.end);
+                toast.info("Timeline replay started");
+            } else {
+                toast.warning("No message history to replay");
+            }
         }
     };
 

@@ -33,6 +33,11 @@ import {
 const RECENT_TOPICS_STORAGE_KEY = 'mqttgo_recent_publish_topics';
 const MAX_RECENT_TOPICS = 10;
 
+// Module-scoped handoff so views that unmount on switch (e.g. GlobalStream)
+// can still pass an initial topic/payload into the PublisherDrawer that
+// lives in the connections view.
+export const pendingPublisherLoad: { current: { topic: string; payload: string; qos?: number; retain?: boolean } | null } = { current: null };
+
 export interface PublisherDrawerRef {
     loadMessage: (msg: { topic: string; payload: string; qos?: number; retain?: boolean }) => void;
     expand: () => void;
@@ -69,16 +74,29 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
     // Drawer collapse state
     const [isExpanded, setIsExpanded] = useState(true);
 
-    // Sync with global isPublisherOpen
+    // Sync with global isPublisherOpen: expand the drawer, apply any pending
+    // load handed off from another view, then focus the payload textarea once
+    // it is actually mounted (keyed on isExpanded).
     useEffect(() => {
         if (isPublisherOpen) {
+            const pending = pendingPublisherLoad.current;
+            pendingPublisherLoad.current = null;
+            if (pending) {
+                setTopic(pending.topic);
+                setPayload(pending.payload);
+                if (pending.qos !== undefined) setQos(pending.qos);
+                if (pending.retain !== undefined) setRetain(pending.retain);
+            }
             setIsExpanded(true);
             setPublisherOpen(false);
-            if (textareaRef.current) {
-                textareaRef.current.focus();
-            }
         }
     }, [isPublisherOpen, setPublisherOpen]);
+
+    useEffect(() => {
+        if (isExpanded) {
+            textareaRef.current?.focus();
+        }
+    }, [isExpanded]);
 
     // Form state
     const [topic, setTopic] = useState('test/topic');
