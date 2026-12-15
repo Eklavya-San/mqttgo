@@ -202,14 +202,22 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
     // Sliding window timer for dynamic real-time throughput decay
     const [now, setNow] = useState(() => Date.now());
 
+    const activeConn = connections.find((c) => c.id === activeConnectionId);
+    const activeMessages = activeConnectionId ? messages[activeConnectionId] || [] : [];
+    const newestMessageTime = activeMessages.reduce((acc, m) => {
+        if (!m || !m.timestamp) return acc;
+        const t = new Date(m.timestamp).getTime();
+        return t > acc ? t : acc;
+    }, 0);
+
+    // Only tick while messages are recent (last 15s); stop the timer when idle
     useEffect(() => {
+        if (activeMessages.length === 0 || Date.now() - newestMessageTime > 15000) return;
         const interval = setInterval(() => {
             setNow(Date.now());
         }, 1000);
         return () => clearInterval(interval);
-    }, []);
-
-    const activeConn = connections.find((c) => c.id === activeConnectionId);
+    }, [activeMessages.length, newestMessageTime]);
     const subscriptions = activeConn?.subscriptions || [];
 
     // Aggregate message counts per topic string

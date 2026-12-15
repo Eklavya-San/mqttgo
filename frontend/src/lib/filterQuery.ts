@@ -138,7 +138,7 @@ export function parseFilterQuery(query: string): ParsedFilter {
           hasPrefixFilters = true;
         }
       } else if (key === 'qos' || key === 'q') {
-        const parsedQos = parseInt(val, 10);
+        const parsedQos = /^[0-2]$/.test(val) ? Number(val) : NaN;
         if (!isNaN(parsedQos) && parsedQos >= 0 && parsedQos <= 2) {
           qos = parsedQos;
           tokens.push({ type: 'qos', key, value: String(parsedQos), raw: token });
@@ -306,8 +306,8 @@ export function filterMessages<T extends MessageLike>(messages: T[], query: stri
  * Remove a specific raw token from a query string.
  */
 export function removeTokenFromQuery(query: string, tokenRaw: string): string {
-  const tokens = tokenizeQuery(query);
-  const remaining = tokens.filter((t) => t !== tokenRaw && t !== `"${tokenRaw}"` && t !== `'${tokenRaw}'`);
+  const rawTokens = query.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || [];
+  const remaining = rawTokens.filter((t) => t !== tokenRaw && t !== `"${tokenRaw}"` && t !== `'${tokenRaw}'`);
   return remaining.join(' ');
 }
 
