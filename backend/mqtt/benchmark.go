@@ -10,16 +10,21 @@ type BenchmarkStats struct {
 	MessagesSent int     `json:"messagesSent"`
 	SuccessCount int     `json:"successCount"`
 	FailureCount int     `json:"failureCount"`
-	Latency      float64 `json:"latency"` // Mean latency in ms
+	Latency      float64 `json:"latency"`    // Mean latency in ms
 	Throughput   float64 `json:"throughput"` // messages/sec
 }
 
 func (c *MqttClient) RunBenchmark(topic string, count int, frequency int) (*BenchmarkStats, error) {
-	if c.Status != StatusConnected {
+	c.mu.RLock()
+	status := c.Status
+	ctx := c.ctx
+	c.mu.RUnlock()
+
+	if status != StatusConnected {
 		return nil, fmt.Errorf("client not connected")
 	}
 	if count <= 0 {
-		return &BenchmarkStats{}, nil
+		return nil, fmt.Errorf("count must be positive")
 	}
 	if frequency <= 0 {
 		return nil, fmt.Errorf("frequency must be greater than zero")
@@ -29,13 +34,28 @@ func (c *MqttClient) RunBenchmark(topic string, count int, frequency int) (*Benc
 	interval := time.Second / time.Duration(frequency)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
+	sem := make(chan struct{}, 64)
 
 	startTime := time.Now()
 
 	for i := 0; i < count; i++ {
+		if ctx.Err() != nil {
+			break
+		}
+
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+			break
+		}
+		if ctx.Err() != nil {
+			break
+		}
+
 		wg.Add(1)
 		go func(index int) {
 			defer wg.Done()
+			defer func() { <-sem }()
 
 			startPub := time.Now()
 			err := c.Publish(topic, []byte(fmt.Sprintf("bench-msg-%d", index)), 1, false, nil)
@@ -51,7 +71,9 @@ func (c *MqttClient) RunBenchmark(topic string, count int, frequency int) (*Benc
 			mu.Unlock()
 		}(i)
 
-		time.Sleep(interval)
+		if i < count-1 && interval > 0 {
+			time.Sleep(interval)
+		}
 	}
 
 	wg.Wait()

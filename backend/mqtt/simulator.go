@@ -3,6 +3,7 @@ package mqtt
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"text/template"
 	"time"
 )
@@ -14,10 +15,10 @@ type SimulatorConfig struct {
 	Interval int    `json:"interval"` // ms
 }
 
-func (c *MqttClient) StartSimulation(config SimulatorConfig, stopCtx context.Context) {
+func (c *MqttClient) StartSimulation(config SimulatorConfig, stopCtx context.Context) error {
 	tmpl, err := template.New("sim").Parse(config.Template)
 	if err != nil {
-		return
+		return fmt.Errorf("failed to parse simulation template: %w", err)
 	}
 	if config.Interval <= 0 {
 		config.Interval = 1000
@@ -29,7 +30,9 @@ func (c *MqttClient) StartSimulation(config SimulatorConfig, stopCtx context.Con
 	for {
 		select {
 		case <-stopCtx.Done():
-			return
+			return nil
+		case <-c.ctx.Done():
+			return nil
 		case t := <-ticker.C:
 			var buf bytes.Buffer
 			data := map[string]interface{}{
