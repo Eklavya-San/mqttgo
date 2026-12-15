@@ -20,19 +20,37 @@ type DBStorage struct {
 func NewDBStorage() *DBStorage {
 	configDir, err := os.UserConfigDir()
 	if err != nil || configDir == "" {
-		configDir = "."
+		return nil
 	}
 	appDir := filepath.Join(configDir, "mqttgo")
-	_ = os.MkdirAll(appDir, 0755)
-	dbPath := filepath.Join(appDir, "messages.db")
-
-	db, err := sql.Open("sqlite", dbPath)
+	if err := os.MkdirAll(appDir, 0700); err != nil {
+		return nil
+	}
+	db, err := newDBStorageAtPath(filepath.Join(appDir, "messages.db"))
 	if err != nil {
 		fmt.Printf("Error opening database: %v\n", err)
 		return nil
 	}
+	return db
+}
 
-	// Create tables
+func newDBStorageAtPath(dbPath string) (*DBStorage, error) {
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+
+	pragmas := `
+	PRAGMA journal_mode=WAL;
+	PRAGMA busy_timeout=5000;
+	PRAGMA synchronous=NORMAL;
+	`
+	if _, err := db.Exec(pragmas); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+
 	query := `
 	CREATE TABLE IF NOT EXISTS messages (
 		id TEXT PRIMARY KEY,
@@ -46,13 +64,15 @@ func NewDBStorage() *DBStorage {
 	);
 	CREATE INDEX IF NOT EXISTS idx_conn_id ON messages(connection_id);
 	CREATE INDEX IF NOT EXISTS idx_timestamp ON messages(timestamp);
+	CREATE INDEX IF NOT EXISTS idx_conn_timestamp ON messages(connection_id, timestamp DESC);
 	`
-	_, err = db.Exec(query)
-	if err != nil {
-		fmt.Printf("Error creating tables: %v\n", err)
+	if _, err := db.Exec(query); err != nil {
+		_ = db.Close()
+		return nil, err
 	}
 
-	return &DBStorage{db: db}
+	_ = os.Chmod(dbPath, 0600)
+	return &DBStorage{db: db}, nil
 }
 
 func (s *DBStorage) SaveMessage(connID string, msg *mqtt.Message) error {
@@ -72,6 +92,9 @@ func (s *DBStorage) SaveMessage(connID string, msg *mqtt.Message) error {
 }
 
 func (s *DBStorage) GetMessages(connID string, limit int, offset int) ([]mqtt.Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	rows, err := s.db.Query(
 		"SELECT id, topic, payload, qos, retain, timestamp, direction FROM messages WHERE connection_id = ? ORDER BY timestamp DESC LIMIT ? OFFSET ?",
 		connID, limit, offset,
@@ -81,7 +104,7 @@ func (s *DBStorage) GetMessages(connID string, limit int, offset int) ([]mqtt.Me
 	}
 	defer rows.Close()
 
-	var msgs []mqtt.Message
+	msgs := []mqtt.Message{}
 	for rows.Next() {
 		var m mqtt.Message
 		var retainInt int
@@ -92,15 +115,24 @@ func (s *DBStorage) GetMessages(connID string, limit int, offset int) ([]mqtt.Me
 		m.Retain = retainInt == 1
 		msgs = append(msgs, m)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return msgs, nil
 }
 
 func (s *DBStorage) ClearMessages(connID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	_, err := s.db.Exec("DELETE FROM messages WHERE connection_id = ?", connID)
 	return err
 }
 
 func (s *DBStorage) GetTimeRange(connID string) (time.Time, time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	var start, end sql.NullTime
 	err := s.db.QueryRow(
 		"SELECT MIN(timestamp), MAX(timestamp) FROM messages WHERE connection_id = ?",
@@ -109,10 +141,20 @@ func (s *DBStorage) GetTimeRange(connID string) (time.Time, time.Time, error) {
 	if err != nil {
 		return time.Time{}, time.Time{}, err
 	}
-	return start.Time, end.Time, nil
+	var startTime, endTime time.Time
+	if start.Valid {
+		startTime = start.Time
+	}
+	if end.Valid {
+		endTime = end.Time
+	}
+	return startTime, endTime, nil
 }
 
 func (s *DBStorage) GetMessagesAtTime(connID string, targetTime time.Time, limit int) ([]mqtt.Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	rows, err := s.db.Query(
 		"SELECT id, topic, payload, qos, retain, timestamp, direction FROM messages WHERE connection_id = ? AND timestamp <= ? ORDER BY timestamp DESC LIMIT ?",
 		connID, targetTime, limit,
@@ -122,7 +164,7 @@ func (s *DBStorage) GetMessagesAtTime(connID string, targetTime time.Time, limit
 	}
 	defer rows.Close()
 
-	var msgs []mqtt.Message
+	msgs := []mqtt.Message{}
 	for rows.Next() {
 		var m mqtt.Message
 		var retainInt int
@@ -133,9 +175,15 @@ func (s *DBStorage) GetMessagesAtTime(connID string, targetTime time.Time, limit
 		m.Retain = retainInt == 1
 		msgs = append(msgs, m)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return msgs, nil
 }
 
 func (s *DBStorage) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	return s.db.Close()
 }

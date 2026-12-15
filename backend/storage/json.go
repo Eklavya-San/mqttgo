@@ -17,10 +17,12 @@ type Storage struct {
 func NewStorage() *Storage {
 	configDir, err := os.UserConfigDir()
 	if err != nil || configDir == "" {
-		configDir = "."
+		return &Storage{}
 	}
 	appDir := filepath.Join(configDir, "mqttgo")
-	_ = os.MkdirAll(appDir, 0755)
+	if err := os.MkdirAll(appDir, 0700); err != nil {
+		return &Storage{}
+	}
 
 	return &Storage{
 		filePath: filepath.Join(appDir, "connections.json"),
@@ -31,17 +33,48 @@ func (s *Storage) SaveConnections(connections []mqtt.ConnectionConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if s.filePath == "" {
+		return os.ErrInvalid
+	}
+
 	data, err := json.MarshalIndent(connections, "", "  ")
 	if err != nil {
 		return err
 	}
 
-	return os.WriteFile(s.filePath, data, 0644)
+	dir := filepath.Dir(s.filePath)
+	tmpFile, err := os.CreateTemp(dir, "connections-*.json.tmp")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmpFile.Name()
+	defer os.Remove(tmpPath)
+
+	if err := tmpFile.Chmod(0600); err != nil {
+		_ = tmpFile.Close()
+		return err
+	}
+	if _, err := tmpFile.Write(data); err != nil {
+		_ = tmpFile.Close()
+		return err
+	}
+	if err := tmpFile.Sync(); err != nil {
+		_ = tmpFile.Close()
+		return err
+	}
+	if err := tmpFile.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpPath, s.filePath)
 }
 
 func (s *Storage) LoadConnections() ([]mqtt.ConnectionConfig, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+
+	if s.filePath == "" {
+		return []mqtt.ConnectionConfig{}, os.ErrInvalid
+	}
 
 	if _, err := os.Stat(s.filePath); os.IsNotExist(err) {
 		return []mqtt.ConnectionConfig{}, nil
