@@ -5,25 +5,29 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"mqttgo/backend/mqtt"
 	"mqttgo/backend/storage"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 type Manager struct {
-	ctx      context.Context
-	clients  map[string]*mqtt.MqttClient
-	db       *storage.DBStorage
-	mu       sync.RWMutex
+	ctx        context.Context
+	clients    map[string]*mqtt.MqttClient
+	connecting map[string]struct{}
+	db         *storage.DBStorage
+	mu         sync.RWMutex
 }
 
 func NewManager() *Manager {
 	return &Manager{
-		clients: make(map[string]*mqtt.MqttClient),
+		clients:    make(map[string]*mqtt.MqttClient),
+		connecting: make(map[string]struct{}),
 	}
 }
 
 func (m *Manager) Startup(ctx context.Context, db *storage.DBStorage) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.ctx = ctx
 	m.db = db
 }
@@ -37,11 +41,22 @@ func (m *Manager) emit(event string, payload interface{}) {
 
 func (m *Manager) Connect(config mqtt.ConnectionConfig) error {
 	m.mu.Lock()
+	if _, inFlight := m.connecting[config.ID]; inFlight {
+		m.mu.Unlock()
+		return fmt.Errorf("connection already in progress for %q", config.ID)
+	}
+	m.connecting[config.ID] = struct{}{}
 	oldClient, ok := m.clients[config.ID]
 	if ok {
 		delete(m.clients, config.ID)
 	}
 	m.mu.Unlock()
+
+	defer func() {
+		m.mu.Lock()
+		delete(m.connecting, config.ID)
+		m.mu.Unlock()
+	}()
 
 	if oldClient != nil {
 		_ = oldClient.Disconnect()
@@ -52,7 +67,9 @@ func (m *Manager) Connect(config mqtt.ConnectionConfig) error {
 		func(msg *mqtt.Message) {
 			// Persist to DB
 			if m.db != nil {
-				_ = m.db.SaveMessage(config.ID, msg)
+				if err := m.db.SaveMessage(config.ID, msg); err != nil {
+					fmt.Printf("SaveMessage error: %v\n", err)
+				}
 			}
 			// On Message
 			m.emit(fmt.Sprintf("mqtt:message:%s", config.ID), msg)
@@ -75,6 +92,20 @@ func (m *Manager) Connect(config mqtt.ConnectionConfig) error {
 	m.mu.Unlock()
 
 	return nil
+}
+
+func (m *Manager) DisconnectAll() {
+	m.mu.Lock()
+	clients := make([]*mqtt.MqttClient, 0, len(m.clients))
+	for id, c := range m.clients {
+		clients = append(clients, c)
+		delete(m.clients, id)
+	}
+	m.mu.Unlock()
+
+	for _, c := range clients {
+		_ = c.Disconnect()
+	}
 }
 
 func (m *Manager) Disconnect(id string) error {

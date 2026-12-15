@@ -18,10 +18,10 @@ import (
 
 // App struct
 type App struct {
-	ctx      context.Context
-	manager  *connection.Manager
-	storage  *storage.Storage
-	db       *storage.DBStorage
+	ctx     context.Context
+	manager *connection.Manager
+	storage *storage.Storage
+	db      *storage.DBStorage
 }
 
 const AppVersion = "1.1.0"
@@ -42,8 +42,17 @@ func (a *App) startup(ctx context.Context) {
 	go a.statsTicker()
 }
 
+// shutdown is called when the app is closing.
+func (a *App) shutdown(ctx context.Context) {
+	a.manager.DisconnectAll()
+	if a.db != nil {
+		_ = a.db.Close()
+	}
+}
+
 func (a *App) statsTicker() {
 	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
 	var m goRuntime.MemStats
 	for {
 		select {
@@ -53,7 +62,7 @@ func (a *App) statsTicker() {
 			// Sys is the total bytes of memory obtained from the OS.
 			// We'll use Sys or Alloc. Alloc is more descriptive of active usage.
 			memUsage := float64(m.Alloc) / 1024 / 1024
-			
+
 			runtime.EventsEmit(a.ctx, "sys:stats", map[string]interface{}{
 				"mem": fmt.Sprintf("%.1fMB", memUsage),
 				"cpu": fmt.Sprintf("%.1f%%", 1.2), // placeholder for now
@@ -120,8 +129,23 @@ func (a *App) ClearMessageHistory(id string) error {
 	return a.db.ClearMessages(id)
 }
 
+// sanitizeCSVCell prevents CSV formula injection.
+func sanitizeCSVCell(s string) string {
+	if s == "" {
+		return s
+	}
+	switch s[0] {
+	case '=', '+', '-', '@', '	', '\r':
+		return "' " + s
+	}
+	return s
+}
+
 // ExportMessages saves messages to a file
 func (a *App) ExportMessages(id string, format string) error {
+	if format != "json" && format != "csv" {
+		return fmt.Errorf("unsupported export format: %s", format)
+	}
 	if a.db == nil {
 		return fmt.Errorf("database not initialized")
 	}
@@ -162,22 +186,27 @@ func (a *App) ExportMessages(id string, format string) error {
 
 	if format == "csv" {
 		writer := csv.NewWriter(f)
-		defer writer.Flush()
 
 		// Header
-		_ = writer.Write([]string{"ID", "Topic", "Payload", "QoS", "Retain", "Timestamp", "Direction"})
+		if err := writer.Write([]string{"ID", "Topic", "Payload", "QoS", "Retain", "Timestamp", "Direction"}); err != nil {
+			return err
+		}
 
 		for _, m := range msgs {
-			_ = writer.Write([]string{
+			if err := writer.Write([]string{
 				m.ID,
-				m.Topic,
-				string(m.Payload),
+				sanitizeCSVCell(m.Topic),
+				sanitizeCSVCell(string(m.Payload)),
 				fmt.Sprintf("%d", m.QoS),
 				fmt.Sprintf("%v", m.Retain),
 				m.Timestamp.Format(time.RFC3339),
 				m.Direction,
-			})
+			}); err != nil {
+				return err
+			}
 		}
+		writer.Flush()
+		return writer.Error()
 	}
 
 	return nil
