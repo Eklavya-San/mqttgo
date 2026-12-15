@@ -2,6 +2,7 @@ package storage
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -17,10 +18,16 @@ type Storage struct {
 func NewStorage() *Storage {
 	configDir, err := os.UserConfigDir()
 	if err != nil || configDir == "" {
+		fmt.Printf("Error getting config dir: %v\n", err)
 		return &Storage{}
 	}
 	appDir := filepath.Join(configDir, "mqttgo")
 	if err := os.MkdirAll(appDir, 0700); err != nil {
+		fmt.Printf("Error creating config dir: %v\n", err)
+		return &Storage{}
+	}
+	if err := os.Chmod(appDir, 0700); err != nil {
+		fmt.Printf("Error setting config dir permissions: %v\n", err)
 		return &Storage{}
 	}
 
@@ -65,7 +72,14 @@ func (s *Storage) SaveConnections(connections []mqtt.ConnectionConfig) error {
 	if err := tmpFile.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpPath, s.filePath)
+	if err := os.Rename(tmpPath, s.filePath); err != nil {
+		return err
+	}
+	if dirFile, err := os.Open(dir); err == nil {
+		_ = dirFile.Sync()
+		_ = dirFile.Close()
+	}
+	return nil
 }
 
 func (s *Storage) LoadConnections() ([]mqtt.ConnectionConfig, error) {

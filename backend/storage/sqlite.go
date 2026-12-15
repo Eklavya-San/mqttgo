@@ -20,10 +20,16 @@ type DBStorage struct {
 func NewDBStorage() *DBStorage {
 	configDir, err := os.UserConfigDir()
 	if err != nil || configDir == "" {
+		fmt.Printf("Error getting config dir: %v\n", err)
 		return nil
 	}
 	appDir := filepath.Join(configDir, "mqttgo")
 	if err := os.MkdirAll(appDir, 0700); err != nil {
+		fmt.Printf("Error creating config dir: %v\n", err)
+		return nil
+	}
+	if err := os.Chmod(appDir, 0700); err != nil {
+		fmt.Printf("Error setting config dir permissions: %v\n", err)
 		return nil
 	}
 	db, err := newDBStorageAtPath(filepath.Join(appDir, "messages.db"))
@@ -71,7 +77,10 @@ func newDBStorageAtPath(dbPath string) (*DBStorage, error) {
 		return nil, err
 	}
 
-	_ = os.Chmod(dbPath, 0600)
+	if err := os.Chmod(dbPath, 0600); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return &DBStorage{db: db}, nil
 }
 

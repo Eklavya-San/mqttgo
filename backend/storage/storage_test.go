@@ -19,6 +19,22 @@ func TestDBStorageEmptyAndRoundTrip(t *testing.T) {
 	}
 	defer db.Close()
 
+	var journalMode string
+	if err := db.db.QueryRow("PRAGMA journal_mode").Scan(&journalMode); err != nil {
+		t.Fatalf("PRAGMA journal_mode failed: %v", err)
+	}
+	if journalMode != "wal" {
+		t.Fatalf("expected journal_mode=wal, got %q", journalMode)
+	}
+
+	var indexName string
+	if err := db.db.QueryRow("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_conn_timestamp'").Scan(&indexName); err != nil {
+		t.Fatalf("idx_conn_timestamp lookup failed: %v", err)
+	}
+	if indexName != "idx_conn_timestamp" {
+		t.Fatalf("expected idx_conn_timestamp index, got %q", indexName)
+	}
+
 	msgs, err := db.GetMessages("conn-1", 50, 0)
 	if err != nil {
 		t.Fatalf("GetMessages failed: %v", err)
@@ -53,6 +69,10 @@ func TestDBStorageEmptyAndRoundTrip(t *testing.T) {
 	if err != nil || len(msgs) != 1 || msgs[0].ID != "msg-1" {
 		t.Fatalf("unexpected GetMessages result: %#v, err=%v", msgs, err)
 	}
+	got := msgs[0]
+	if got.Topic != "test/topic" || string(got.Payload) != "hello" || got.QoS != 1 || !got.Retain || got.Direction != "incoming" {
+		t.Fatalf("unexpected round-trip message: %#v", got)
+	}
 }
 
 func TestStorageAtomicWritePermissions(t *testing.T) {
@@ -67,5 +87,26 @@ func TestStorageAtomicWritePermissions(t *testing.T) {
 	}
 	if perm := info.Mode().Perm(); perm != 0600 {
 		t.Fatalf("expected 0600 permissions, got %o", perm)
+	}
+
+	// Second save exercises rename-over-existing.
+	updated := []mqtt.ConnectionConfig{{ID: "c1", Name: "Updated"}, {ID: "c2", Name: "Second"}}
+	if err := s.SaveConnections(updated); err != nil {
+		t.Fatalf("second SaveConnections failed: %v", err)
+	}
+	info, err = os.Stat(s.filePath)
+	if err != nil {
+		t.Fatalf("Stat after second save failed: %v", err)
+	}
+	if perm := info.Mode().Perm(); perm != 0600 {
+		t.Fatalf("expected 0600 permissions after second save, got %o", perm)
+	}
+
+	loaded, err := s.LoadConnections()
+	if err != nil {
+		t.Fatalf("LoadConnections failed: %v", err)
+	}
+	if len(loaded) != 2 || loaded[0].ID != "c1" || loaded[0].Name != "Updated" || loaded[1].ID != "c2" || loaded[1].Name != "Second" {
+		t.Fatalf("unexpected LoadConnections result: %#v", loaded)
 	}
 }
