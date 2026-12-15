@@ -29,7 +29,6 @@ import {
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { parseFilterQuery, matchesFilter, removeTokenFromQuery } from '@/lib/filterQuery';
 import MessageDetailSheet from './MessageDetailSheet';
-import { pendingPublisherLoad } from './PublisherDrawer';
 
 function formatTimestamp(isoString: string): string {
     const d = new Date(isoString);
@@ -82,7 +81,8 @@ const DirectionIndicator = ({ direction }: { direction?: 'incoming' | 'outgoing'
 const GlobalStream = () => {
     const { 
         messages, connections, clearMessages, globalPaused, toggleGlobalPause, 
-        setActiveConnection, setView, searchFilter, setSearchFilter
+        setActiveConnection, setView, searchFilter, setSearchFilter,
+        setPendingPublisherLoad
     } = useMqttStore();
     const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
     const [inspectingMsg, setInspectingMsg] = useState<any | null>(null);
@@ -304,9 +304,9 @@ const GlobalStream = () => {
 
                             const handleLoadIntoPublisher = () => {
                                 if (!msg.connId) return;
-                                // Hand topic/payload off to the PublisherDrawer in the
-                                // connections view instead of dropping them.
-                                pendingPublisherLoad.current = { topic: msg.topic, payload: currentPayload, qos: msg.qos, retain: msg.retain };
+                                // Hand topic/payload off to the PublisherDrawer via the
+                                // store instead of dropping them.
+                                setPendingPublisherLoad({ connectionId: msg.connId, topic: msg.topic, payload: currentPayload, qos: msg.qos, retain: msg.retain });
                                 setActiveConnection(msg.connId);
                                 setView('connections');
                                 toast.info(`Switched to ${msg.connName} connection and loaded message into publisher`);

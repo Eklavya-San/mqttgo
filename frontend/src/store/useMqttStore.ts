@@ -40,6 +40,9 @@ interface ConnectionState {
   isPublisherOpen: boolean;
   setPublisherOpen: (open: boolean) => void;
 
+  pendingPublisherLoad: { connectionId: string; topic: string; payload: string; qos?: number; retain?: boolean } | null;
+  setPendingPublisherLoad: (pending: ConnectionState['pendingPublisherLoad']) => void;
+
   setConnections: (connections: mqtt.ConnectionConfig[]) => void;
   setActiveConnection: (id: string | null) => void;
   addMessage: (connectionId: string, message: Message) => void;
@@ -214,6 +217,9 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
 
   isPublisherOpen: false,
   setPublisherOpen: (open: boolean) => set({ isPublisherOpen: open }),
+
+  pendingPublisherLoad: null,
+  setPendingPublisherLoad: (pending) => set({ pendingPublisherLoad: pending }),
 
   selectedTopicFilter: null,
   setSelectedTopicFilter: (topic) => set({ selectedTopicFilter: topic }),

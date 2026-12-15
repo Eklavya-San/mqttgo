@@ -33,11 +33,6 @@ import {
 const RECENT_TOPICS_STORAGE_KEY = 'mqttgo_recent_publish_topics';
 const MAX_RECENT_TOPICS = 10;
 
-// Module-scoped handoff so views that unmount on switch (e.g. GlobalStream)
-// can still pass an initial topic/payload into the PublisherDrawer that
-// lives in the connections view.
-export const pendingPublisherLoad: { current: { topic: string; payload: string; qos?: number; retain?: boolean } | null } = { current: null };
-
 export interface PublisherDrawerRef {
     loadMessage: (msg: { topic: string; payload: string; qos?: number; retain?: boolean }) => void;
     expand: () => void;
@@ -69,6 +64,8 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
         messages,
         isPublisherOpen,
         setPublisherOpen,
+        pendingPublisherLoad,
+        setPendingPublisherLoad,
     } = useMqttStore();
 
     // Drawer collapse state
@@ -79,18 +76,22 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
     // it is actually mounted (keyed on isExpanded).
     useEffect(() => {
         if (isPublisherOpen) {
-            const pending = pendingPublisherLoad.current;
-            pendingPublisherLoad.current = null;
-            if (pending) {
-                setTopic(pending.topic);
-                setPayload(pending.payload);
-                if (pending.qos !== undefined) setQos(pending.qos);
-                if (pending.retain !== undefined) setRetain(pending.retain);
-            }
             setIsExpanded(true);
             setPublisherOpen(false);
         }
     }, [isPublisherOpen, setPublisherOpen]);
+
+    // Apply a pending handoff whose connectionId matches the active connection,
+    // even when the drawer was already open (e.g. GlobalStream -> connections).
+    useEffect(() => {
+        if (pendingPublisherLoad && pendingPublisherLoad.connectionId === activeConnectionId) {
+            setTopic(pendingPublisherLoad.topic);
+            setPayload(pendingPublisherLoad.payload);
+            if (pendingPublisherLoad.qos !== undefined) setQos(pendingPublisherLoad.qos);
+            if (pendingPublisherLoad.retain !== undefined) setRetain(pendingPublisherLoad.retain);
+            setPendingPublisherLoad(null);
+        }
+    }, [pendingPublisherLoad, activeConnectionId]);
 
     useEffect(() => {
         if (isExpanded) {
