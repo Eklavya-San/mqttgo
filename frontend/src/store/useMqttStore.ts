@@ -4,6 +4,8 @@ import * as App from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 const eventUnsubs = new Map<string, () => void>();
+const historySeq: Record<string, number> = {};
+const replaySeq: Record<string, number> = {};
 
 interface Message {
   id: string;
@@ -45,7 +47,7 @@ interface ConnectionState {
   clearMessages: (connectionId: string) => void;
   togglePause: (connectionId: string) => void;
   toggleGlobalPause: () => void;
-  startReplay: (connectionId: string) => Promise<void>;
+  startReplay: (connectionId: string) => Promise<{ start: number; end: number } | null>;
   stopReplay: (connectionId: string) => void;
   setReplayTime: (connectionId: string, timestamp: number) => Promise<void>;
 
@@ -89,13 +91,17 @@ interface ConnectionState {
 
 function decodePayload(payload: unknown): string {
   if (typeof payload === "string") {
-    try {
-      return new TextDecoder().decode(
-        Uint8Array.from(atob(payload), (c) => c.charCodeAt(0)),
-      );
-    } catch {
-      return payload;
+    const base64Regex = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+    if (payload.length > 0 && payload.length % 4 === 0 && base64Regex.test(payload)) {
+      try {
+        const binary = atob(payload);
+        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        return payload;
+      }
     }
+    return payload;
   }
 
   if (payload instanceof Uint8Array) {
@@ -245,13 +251,17 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
       };
   }),
 
-  clearMessages: (connectionId) =>
+  clearMessages: (connectionId) => {
     set((state) => ({
       messages: {
         ...state.messages,
         [connectionId]: [],
       },
-    })),
+    }));
+    App.ClearMessageHistory(connectionId).catch((err) => {
+      console.error("Clear message history error:", err);
+    });
+  },
 
   togglePause: (connectionId) =>
     set((state) => ({
@@ -274,9 +284,12 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
             }));
             // Fetch initial slice at the end of the range
             await get().setReplayTime(connectionId, (range as any).end);
+            return { start: (range as any).start, end: (range as any).end };
         }
+        return null;
     } catch (err) {
         console.error("Start replay error:", err);
+        return null;
     }
   },
 
@@ -287,8 +300,10 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   })),
 
   setReplayTime: async (connectionId, timestamp) => {
+    const seq = (replaySeq[connectionId] = (replaySeq[connectionId] || 0) + 1);
     try {
         const history = await App.GetMessagesAtTime(connectionId, timestamp, 200);
+        if (replaySeq[connectionId] !== seq) return;
         if (history) {
             const decoded = history.map((m: any) => ({
                 ...m,
@@ -351,6 +366,9 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
     clearConnectionListeners(config.id);
 
     const statusUnlisten = EventsOn(`mqtt:status:${config.id}`, (data: any) => {
+      if (data?.error) {
+        console.error(`Status event error for ${config.id}:`, data.error);
+      }
       get().setStatus(config.id, data.status);
     });
 
@@ -525,8 +543,10 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   },
 
   loadHistory: async (id: string) => {
+    const seq = (historySeq[id] = (historySeq[id] || 0) + 1);
     try {
       const history = await App.GetMessageHistory(id, 200, 0);
+      if (historySeq[id] !== seq) return;
       if (history) {
         const messages = history
           .map((m: any) => ({
