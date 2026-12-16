@@ -70,10 +70,12 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
 
     // Drawer collapse state
     const [isExpanded, setIsExpanded] = useState(true);
+    const shouldFocusRef = useRef(false);
 
     // Sync with global isPublisherOpen: expand the drawer and reset the flag.
     useEffect(() => {
         if (isPublisherOpen) {
+            shouldFocusRef.current = true;
             setIsExpanded(true);
             setPublisherOpen(false);
         }
@@ -119,8 +121,11 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
     }, [pendingPublisherLoad, activeConnectionId, setPendingPublisherLoad]);
 
     useEffect(() => {
-        if (isPublisherOpen && isExpanded) {
-            textareaRef.current?.focus();
+        if (isExpanded && shouldFocusRef.current) {
+            shouldFocusRef.current = false;
+            setTimeout(() => {
+                textareaRef.current?.focus();
+            }, 50);
         }
     }, [isPublisherOpen, isExpanded]);
 
