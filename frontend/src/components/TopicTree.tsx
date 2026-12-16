@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Virtuoso } from 'react-virtuoso';
 import { useMqttStore } from '../store/useMqttStore';
+import { mqtt } from '../../wailsjs/go/models';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -34,6 +35,8 @@ interface FlatTreeNode {
     hasChildren: boolean;
     isExpanded: boolean;
 }
+
+const EMPTY_SUBSCRIPTIONS: mqtt.Subscription[] = [];
 
 const formatRate = (rate: number): string => {
     if (rate >= 10) return `${Math.round(rate)} msg/s`;
@@ -83,7 +86,7 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
     const [now, setNow] = useState(() => Date.now());
 
     const activeConn = connections.find((c) => c.id === activeConnectionId);
-    const subscriptions = activeConn?.subscriptions || [];
+    const subscriptions = activeConn?.subscriptions || EMPTY_SUBSCRIPTIONS;
     const activeMessages = useMemo(() => {
         if (!activeConnectionId) return [];
         return isReplaying[activeConnectionId]
@@ -99,21 +102,26 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
         }, 0);
     }, [activeMessages]);
 
+    const newestMessageTimeRef = useRef(newestMessageTime);
+    newestMessageTimeRef.current = newestMessageTime;
+    const hasRecentTraffic = activeMessages.length > 0 && Date.now() - newestMessageTime <= 15000;
+
     // Only tick while messages are recent (last 15s); stop the timer when idle
     useEffect(() => {
-        if (activeMessages.length === 0 || Date.now() - newestMessageTime > 15000) {
+        if (!hasRecentTraffic) {
             setNow(Date.now());
             return;
         }
+        setNow(Date.now());
         const interval = setInterval(() => {
             const t = Date.now();
             setNow(t);
-            if (t - newestMessageTime > 15000) {
+            if (t - newestMessageTimeRef.current > 15000) {
                 clearInterval(interval);
             }
         }, 1000);
         return () => clearInterval(interval);
-    }, [activeMessages.length, newestMessageTime]);
+    }, [hasRecentTraffic]);
 
     // Build topology, counts, and timestamps without rate tick dependency
     const rootTree = useMemo(() => {
