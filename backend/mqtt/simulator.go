@@ -24,6 +24,10 @@ func (c *MqttClient) StartSimulation(config SimulatorConfig, stopCtx context.Con
 		config.Interval = 1000
 	}
 
+	c.mu.RLock()
+	ctx := c.ctx
+	c.mu.RUnlock()
+
 	ticker := time.NewTicker(time.Duration(config.Interval) * time.Millisecond)
 	defer ticker.Stop()
 
@@ -31,7 +35,7 @@ func (c *MqttClient) StartSimulation(config SimulatorConfig, stopCtx context.Con
 		select {
 		case <-stopCtx.Done():
 			return nil
-		case <-c.ctx.Done():
+		case <-ctx.Done():
 			return nil
 		case t := <-ticker.C:
 			var buf bytes.Buffer

@@ -307,7 +307,13 @@ export function filterMessages<T extends MessageLike>(messages: T[], query: stri
  */
 export function removeTokenFromQuery(query: string, tokenRaw: string): string {
   const rawTokens = query.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || [];
-  const remaining = rawTokens.filter((t) => t !== tokenRaw && t !== `"${tokenRaw}"` && t !== `'${tokenRaw}'`);
+  const remaining = rawTokens.filter(
+    (t) =>
+      t !== tokenRaw &&
+      t !== `"${tokenRaw}"` &&
+      t !== `'${tokenRaw}'` &&
+      t.replace(/^([^:]+:)["'](.*)["']$/, '$1$2') !== tokenRaw
+  );
   return remaining.join(' ');
 }
 

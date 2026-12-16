@@ -71,33 +71,13 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
     // Drawer collapse state
     const [isExpanded, setIsExpanded] = useState(true);
 
-    // Sync with global isPublisherOpen: expand the drawer, apply any pending
-    // load handed off from another view, then focus the payload textarea once
-    // it is actually mounted (keyed on isExpanded).
+    // Sync with global isPublisherOpen: expand the drawer and reset the flag.
     useEffect(() => {
         if (isPublisherOpen) {
             setIsExpanded(true);
             setPublisherOpen(false);
         }
     }, [isPublisherOpen, setPublisherOpen]);
-
-    // Apply a pending handoff whose connectionId matches the active connection,
-    // even when the drawer was already open (e.g. GlobalStream -> connections).
-    useEffect(() => {
-        if (pendingPublisherLoad && pendingPublisherLoad.connectionId === activeConnectionId) {
-            setTopic(pendingPublisherLoad.topic);
-            setPayload(pendingPublisherLoad.payload);
-            if (pendingPublisherLoad.qos !== undefined) setQos(pendingPublisherLoad.qos);
-            if (pendingPublisherLoad.retain !== undefined) setRetain(pendingPublisherLoad.retain);
-            setPendingPublisherLoad(null);
-        }
-    }, [pendingPublisherLoad, activeConnectionId]);
-
-    useEffect(() => {
-        if (isExpanded) {
-            textareaRef.current?.focus();
-        }
-    }, [isExpanded]);
 
     // Form state
     const [topic, setTopic] = useState('test/topic');
@@ -124,6 +104,25 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
 
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const lineNumbersRef = useRef<HTMLDivElement>(null);
+
+    // Apply a pending handoff whose connectionId matches the active connection,
+    // even when the drawer was already open or collapsed (e.g. GlobalStream -> connections).
+    useEffect(() => {
+        if (pendingPublisherLoad && pendingPublisherLoad.connectionId === activeConnectionId) {
+            setTopic(pendingPublisherLoad.topic);
+            setPayload(pendingPublisherLoad.payload);
+            if (pendingPublisherLoad.qos !== undefined) setQos(pendingPublisherLoad.qos);
+            if (pendingPublisherLoad.retain !== undefined) setRetain(pendingPublisherLoad.retain);
+            setIsExpanded(true);
+            setPendingPublisherLoad(null);
+        }
+    }, [pendingPublisherLoad, activeConnectionId, setPendingPublisherLoad]);
+
+    useEffect(() => {
+        if (isPublisherOpen && isExpanded) {
+            textareaRef.current?.focus();
+        }
+    }, [isPublisherOpen, isExpanded]);
 
     // Active connection details
     const activeConn = connections.find(c => c.id === activeConnectionId);

@@ -299,11 +299,14 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
     }
   },
 
-  stopReplay: (connectionId) => set((state) => ({
-    isReplaying: { ...state.isReplaying, [connectionId]: false },
-    isPaused: { ...state.isPaused, [connectionId]: false }, // Resume live
-    replayMessages: { ...state.replayMessages, [connectionId]: [] }
-  })),
+  stopReplay: (connectionId) => {
+    replaySeq[connectionId] = (replaySeq[connectionId] || 0) + 1;
+    set((state) => ({
+      isReplaying: { ...state.isReplaying, [connectionId]: false },
+      isPaused: { ...state.isPaused, [connectionId]: false }, // Resume live
+      replayMessages: { ...state.replayMessages, [connectionId]: [] }
+    }));
+  },
 
   setReplayTime: async (connectionId, timestamp) => {
     const seq = (replaySeq[connectionId] = (replaySeq[connectionId] || 0) + 1);
@@ -374,6 +377,13 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
     const statusUnlisten = EventsOn(`mqtt:status:${config.id}`, (data: any) => {
       if (data?.error) {
         console.error(`Status event error for ${config.id}:`, data.error);
+        set((state) => ({
+          connectionErrors: { ...state.connectionErrors, [config.id]: data.error },
+        }));
+      } else if (data?.status === "CONNECTED") {
+        set((state) => ({
+          connectionErrors: { ...state.connectionErrors, [config.id]: "" },
+        }));
       }
       get().setStatus(config.id, data.status);
     });
@@ -554,15 +564,21 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
       const history = await App.GetMessageHistory(id, 200, 0);
       if (historySeq[id] !== seq) return;
       if (history) {
-        const messages = history
+        const loaded = history
           .map((m: any) => ({
             ...m,
             payload: decodePayload(m.payload),
           }))
           .reverse();
-        set((state) => ({
-          messages: { ...state.messages, [id]: messages },
-        }));
+        set((state) => {
+          const existing = state.messages[id] || [];
+          const capacity = state.bufferCapacity || 500;
+          const seen = new Set(loaded.map((m: any) => m.id));
+          const merged = [...loaded, ...existing.filter((m: any) => !seen.has(m.id))].slice(-capacity);
+          return {
+            messages: { ...state.messages, [id]: merged },
+          };
+        });
       }
     } catch (err) {
       console.error("Load history error:", err);

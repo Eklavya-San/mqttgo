@@ -101,21 +101,21 @@ func (c *MqttClient) dial() (net.Conn, error) {
 
 func (c *MqttClient) Connect() error {
 	c.mu.Lock()
-	if c.ctx != nil {
+	if c.cancel != nil {
 		c.cancel()
 	}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	c.Status = StatusConnecting
 	ctx := c.ctx
 	c.mu.Unlock()
-	c.emitStatus(c.Status, "")
+	c.emitStatus(StatusConnecting, "")
 
 	conn, err := c.dial()
 	if err != nil {
 		c.mu.Lock()
 		c.Status = StatusError
 		c.mu.Unlock()
-		c.emitStatus(c.Status, err.Error())
+		c.emitStatus(StatusError, err.Error())
 		return err
 	}
 
@@ -138,7 +138,7 @@ func (c *MqttClient) Connect() error {
 			if c.Client != nil {
 				c.Status = StatusError
 				c.mu.Unlock()
-				c.emitStatus(c.Status, e.Error())
+				c.emitStatus(StatusError, e.Error())
 			} else {
 				c.mu.Unlock()
 			}
@@ -148,7 +148,7 @@ func (c *MqttClient) Connect() error {
 			if c.Client != nil {
 				c.Status = StatusDisconnected
 				c.mu.Unlock()
-				c.emitStatus(c.Status, "")
+				c.emitStatus(StatusDisconnected, "")
 			} else {
 				c.mu.Unlock()
 			}
@@ -172,7 +172,7 @@ func (c *MqttClient) Connect() error {
 		c.conn = nil
 		c.Status = StatusError
 		c.mu.Unlock()
-		c.emitStatus(c.Status, errStr)
+		c.emitStatus(StatusError, errStr)
 		return err
 	}
 
@@ -199,7 +199,7 @@ func (c *MqttClient) Connect() error {
 		_ = conn.Close()
 		return ctx.Err()
 	}
-	c.emitStatus(c.Status, "")
+	c.emitStatus(StatusConnected, "")
 	return nil
 }
 
@@ -207,11 +207,16 @@ func (c *MqttClient) Disconnect() error {
 	c.mu.Lock()
 	client := c.Client
 	conn := c.conn
+	cancel := c.cancel
 	c.Client = nil
 	c.conn = nil
+	c.cancel = nil
 	c.Status = StatusDisconnected
 	c.mu.Unlock()
 
+	if cancel != nil {
+		cancel()
+	}
 	if client != nil {
 		_ = client.Disconnect(&paho.Disconnect{ReasonCode: 0})
 	}
@@ -219,7 +224,7 @@ func (c *MqttClient) Disconnect() error {
 		_ = conn.Close()
 	}
 
-	c.emitStatus(c.Status, "")
+	c.emitStatus(StatusDisconnected, "")
 	return nil
 }
 

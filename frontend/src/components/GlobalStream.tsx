@@ -468,11 +468,18 @@ const GlobalStream = () => {
                 onOpenChange={(open) => !open && setInspectingMsg(null)}
                 message={inspectingMsg}
                 originBroker={inspectingMsg?.connName}
-                onLoadIntoPublisher={() => {
+                onLoadIntoPublisher={(topic, payload) => {
                     if (inspectingMsg?.connId) {
+                        setPendingPublisherLoad({
+                            connectionId: inspectingMsg.connId,
+                            topic,
+                            payload,
+                            qos: inspectingMsg.qos ?? 0,
+                            retain: inspectingMsg.retain ?? false,
+                        });
                         setActiveConnection(inspectingMsg.connId);
                         setView('connections');
-                        toast.info(`Switched to ${inspectingMsg.connName || 'broker'}`);
+                        toast.info(`Switched to ${inspectingMsg.connName || 'broker'} connection and loaded message into publisher`);
                     }
                 }}
             />

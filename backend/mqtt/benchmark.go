@@ -72,7 +72,10 @@ func (c *MqttClient) RunBenchmark(topic string, count int, frequency int) (*Benc
 		}(i)
 
 		if i < count-1 && interval > 0 {
-			time.Sleep(interval)
+			select {
+			case <-ctx.Done():
+			case <-time.After(interval):
+			}
 		}
 	}
 

@@ -212,9 +212,16 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
 
     // Only tick while messages are recent (last 15s); stop the timer when idle
     useEffect(() => {
-        if (activeMessages.length === 0 || Date.now() - newestMessageTime > 15000) return;
-        const interval = setInterval(() => {
+        if (activeMessages.length === 0 || Date.now() - newestMessageTime > 15000) {
             setNow(Date.now());
+            return;
+        }
+        const interval = setInterval(() => {
+            const t = Date.now();
+            setNow(t);
+            if (t - newestMessageTime > 15000) {
+                clearInterval(interval);
+            }
         }, 1000);
         return () => clearInterval(interval);
     }, [activeMessages.length, newestMessageTime]);

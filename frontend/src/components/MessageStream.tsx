@@ -106,7 +106,10 @@ const MessageStream = () => {
     // Prune formattedMsgs cache: drop entries whose ids are no longer in the
     // message list so the record cannot grow unboundedly.
     useEffect(() => {
-        const activeIds = new Set((messages[activeConnectionId || ''] || []).map((m) => m.id));
+        const activeIds = new Set([
+            ...(messages[activeConnectionId || ''] || []).map((m) => m.id),
+            ...(replayMessages[activeConnectionId || ''] || []).map((m) => m.id),
+        ]);
         setFormattedMsgs((prev) => {
             const keys = Object.keys(prev);
             if (keys.every((k) => activeIds.has(k))) return prev;
@@ -116,7 +119,7 @@ const MessageStream = () => {
             }
             return next;
         });
-    }, [messages, activeConnectionId]);
+    }, [messages, replayMessages, activeConnectionId]);
 
     // Replay Slider State
     const [sliderValue, setSliderValue] = useState(0);
