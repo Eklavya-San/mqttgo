@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useMemo, useRef, useEffect, useCallback } from 'react';
 import { useMqttStore } from '../store/useMqttStore';
+import { VirtuosoHandle } from 'react-virtuoso';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -23,6 +24,7 @@ const GlobalStream = () => {
         setActiveConnection, setView, searchFilter, setSearchFilter,
         setPendingPublisherLoad, selectedMessageId, setSelectedMessageId, setInspectorOpen,
     } = useMqttStore();
+    const virtuosoRef = useRef<VirtuosoHandle>(null);
 
     const parsedFilter = useMemo(() => parseFilterQuery(searchFilter), [searchFilter]);
 
@@ -75,6 +77,50 @@ const GlobalStream = () => {
         setSelectedMessageId(msg.id);
         setInspectorOpen(true);
     }, [setSelectedMessageId, setInspectorOpen]);
+
+    // Keyboard navigation (ArrowUp, ArrowDown, Enter)
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            const target = e.target as HTMLElement | null;
+            const activeEl = document.activeElement as HTMLElement | null;
+            const tag = (target?.tagName || activeEl?.tagName || '').toUpperCase();
+            if (
+                tag === 'INPUT' ||
+                tag === 'TEXTAREA' ||
+                tag === 'SELECT' ||
+                target?.isContentEditable ||
+                activeEl?.isContentEditable
+            ) {
+                return;
+            }
+
+            if (allMessages.length === 0) return;
+
+            const currentIndex = allMessages.findIndex(m => m.id === selectedMessageId);
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                const nextIndex = currentIndex < allMessages.length - 1 ? currentIndex + 1 : 0;
+                const nextMsg = allMessages[nextIndex];
+                setSelectedMessageId(nextMsg.id);
+                virtuosoRef.current?.scrollToIndex({ index: nextIndex, align: 'center', behavior: 'auto' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                const prevIndex = currentIndex > 0 ? currentIndex - 1 : allMessages.length - 1;
+                const prevMsg = allMessages[prevIndex];
+                setSelectedMessageId(prevMsg.id);
+                virtuosoRef.current?.scrollToIndex({ index: prevIndex, align: 'center', behavior: 'auto' });
+            } else if (e.key === 'Enter' && selectedMessageId) {
+                const sel = allMessages.find(m => m.id === selectedMessageId);
+                if (sel) {
+                    setInspectorOpen(true);
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [allMessages, selectedMessageId, setSelectedMessageId, setInspectorOpen]);
 
     const handleCopyTopic = useCallback((msg: StreamMessage) => {
         navigator.clipboard.writeText(msg.topic);
@@ -264,6 +310,7 @@ const GlobalStream = () => {
                     onCopyTopic={handleCopyTopic}
                     onCopyPayload={handleCopyPayload}
                     onLoadIntoPublisher={handleLoadIntoPublisher}
+                    virtuosoRef={virtuosoRef}
                 />
             </div>
         </section>

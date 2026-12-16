@@ -833,7 +833,7 @@ export const PayloadInspector: React.FC = () => {
                                 {hexRows.map((row) => (
                                     <div key={row.offset} className="flex items-center gap-3 leading-5 hover:bg-muted/30 px-1 rounded-xs">
                                         <span className="text-muted-foreground select-none">{row.offset}</span>
-                                        <span className="text-foreground">
+                                        <span className="text-foreground whitespace-pre">
                                             {row.hexLeft}
                                             <span className="inline-block w-2" />
                                             {row.hexRight}
@@ -917,10 +917,10 @@ export const PayloadInspector: React.FC = () => {
                                                     line.kind === 'equal' && 'text-muted-foreground'
                                                 )}
                                             >
-                                                <span className="w-7 text-right pr-1.5 select-none opacity-60 tabular-nums shrink-0">
+                                                <span className="w-7 text-right pr-1.5 select-none tabular-nums shrink-0">
                                                     {line.oldLine ?? ''}
                                                 </span>
-                                                <span className="w-7 text-right pr-2 select-none opacity-60 tabular-nums shrink-0">
+                                                <span className="w-7 text-right pr-2 select-none tabular-nums shrink-0">
                                                     {line.newLine ?? ''}
                                                 </span>
                                                 <span className="w-4 select-none shrink-0 font-bold">
