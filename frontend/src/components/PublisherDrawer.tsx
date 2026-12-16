@@ -389,9 +389,9 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
                         onClick={() => setIsExpanded(true)}
                         className="flex-1 mx-4 max-w-md truncate text-xs font-mono text-muted-foreground cursor-pointer hover:text-foreground flex items-center gap-2"
                     >
-                        <span className="text-[10px] uppercase font-bold text-muted-foreground/70">Topic:</span>
+                        <span className="text-[10px] uppercase font-bold text-muted-foreground">Topic:</span>
                         <span className="text-foreground truncate">{topic || '(none)'}</span>
-                        <span className="text-[10px] text-muted-foreground/60">• QoS {qos}</span>
+                        <span className="text-[10px] tabular-nums text-muted-foreground">• QoS {qos}</span>
                         {retain && <span className="text-[10px] text-amber-700 dark:text-amber-400/80 font-semibold">• Retain</span>}
                     </div>
                 )}
@@ -560,7 +560,7 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
                                     </Badge>
                                 )}
 
-                                <span className="text-[10px] text-muted-foreground/60">
+                                <span className="text-[10px] tabular-nums text-muted-foreground">
                                     {byteSize} B
                                 </span>
                             </div>
@@ -594,7 +594,7 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
                         <div className="flex relative min-h-[75px] max-h-[140px] overflow-hidden bg-background">
                             <div 
                                 ref={lineNumbersRef}
-                                className="w-8 py-2 text-right pr-2 select-none font-mono text-[11px] text-muted-foreground/40 bg-muted/10 border-r border-border/40 overflow-hidden leading-relaxed shrink-0"
+                                className="w-8 py-2 text-right pr-2 select-none font-mono tabular-nums text-[11px] text-muted-foreground/40 bg-muted/10 border-r border-border/40 overflow-hidden leading-relaxed shrink-0"
                             >
                                 {Array.from({ length: Math.max(1, lineCount) }).map((_, i) => (
                                     <div key={i}>{i + 1}</div>

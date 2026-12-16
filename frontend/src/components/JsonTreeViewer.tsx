@@ -91,7 +91,7 @@ const TreeNode: React.FC<TreeNodeProps> = React.memo(({
             case 'string':
                 return (
                     <span 
-                        className="text-emerald-400 font-mono select-text break-all cursor-pointer hover:underline"
+                        className="text-emerald-700 dark:text-emerald-400 font-mono select-text break-all cursor-pointer hover:underline"
                         title="Click to copy value"
                         onClick={handleCopyVal}
                     >
@@ -101,7 +101,7 @@ const TreeNode: React.FC<TreeNodeProps> = React.memo(({
             case 'number':
                 return (
                     <span 
-                        className="text-amber-400 font-mono font-medium select-text cursor-pointer hover:underline"
+                        className="text-amber-800 dark:text-amber-400 font-mono font-medium select-text cursor-pointer hover:underline"
                         title="Click to copy value"
                         onClick={handleCopyVal}
                     >
@@ -111,7 +111,7 @@ const TreeNode: React.FC<TreeNodeProps> = React.memo(({
             case 'boolean':
                 return (
                     <span 
-                        className="text-blue-400 font-mono font-semibold select-text cursor-pointer hover:underline"
+                        className="text-blue-700 dark:text-blue-400 font-mono font-semibold select-text cursor-pointer hover:underline"
                         title="Click to copy value"
                         onClick={handleCopyVal}
                     >
@@ -121,7 +121,7 @@ const TreeNode: React.FC<TreeNodeProps> = React.memo(({
             case 'null':
                 return (
                     <span 
-                        className="text-blue-400/80 font-mono italic select-text cursor-pointer hover:underline"
+                        className="text-blue-700 dark:text-blue-400 font-mono italic select-text cursor-pointer hover:underline"
                         title="Click to copy value"
                         onClick={handleCopyVal}
                     >
@@ -167,7 +167,7 @@ const TreeNode: React.FC<TreeNodeProps> = React.memo(({
                         <span 
                             className={cn(
                                 "mr-1 font-semibold select-text hover:text-primary transition-colors cursor-pointer",
-                                isArrayItem ? "text-zinc-400 text-[11px]" : "text-foreground"
+                                isArrayItem ? "text-muted-foreground text-[11px]" : "text-foreground"
                             )}
                             title={`Path: ${path} (Click to copy)`}
                             onClick={handleCopyKeyPath}

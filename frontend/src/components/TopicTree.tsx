@@ -96,8 +96,8 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
 
     const newestMessageTime = useMemo(() => {
         return activeMessages.reduce((acc, m) => {
-            if (!m || !m.timestamp) return acc;
-            const t = new Date(m.timestamp).getTime();
+            if (!m) return acc;
+            const t = m.timestampMs ?? (m.timestamp ? new Date(m.timestamp).getTime() : 0);
             return !Number.isNaN(t) && t > acc ? t : acc;
         }, 0);
     }, [activeMessages]);
@@ -162,7 +162,7 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
 
         for (const msg of activeMessages) {
             if (!msg || !msg.topic) continue;
-            const msgTime = msg.timestamp ? new Date(msg.timestamp).getTime() : 0;
+            const msgTime = msg.timestampMs ?? (msg.timestamp ? new Date(msg.timestamp).getTime() : 0);
             const validTime = !Number.isNaN(msgTime) && msgTime > 0 ? msgTime : 0;
 
             root.count += 1;

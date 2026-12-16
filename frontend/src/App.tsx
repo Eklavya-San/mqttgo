@@ -361,7 +361,7 @@ function App() {
                         
                         {currentView === 'global' && (
                             <ResizablePanelGroup direction="horizontal" className="flex-1 overflow-hidden">
-                                <ResizablePanel id="global-stream" order={1} defaultSize={70} minSize={40}>
+                                <ResizablePanel id="global-stream" order={1} defaultSize={isDesktop && isInspectorOpen ? 70 : 100} minSize={40}>
                                     <GlobalStream />
                                 </ResizablePanel>
                                 {isDesktop && isInspectorOpen && (

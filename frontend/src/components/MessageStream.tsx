@@ -107,8 +107,22 @@ const MessageStream = () => {
     // Keyboard navigation (ArrowUp, ArrowDown, Enter)
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            const tag = (document.activeElement?.tagName || '').toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || document.activeElement?.getAttribute('contenteditable') === 'true') {
+            const target = e.target as HTMLElement | null;
+            const activeEl = document.activeElement as HTMLElement | null;
+            const targetTag = (target?.tagName || '').toUpperCase();
+            const activeTag = (activeEl?.tagName || '').toUpperCase();
+            if (
+                targetTag === 'INPUT' ||
+                targetTag === 'TEXTAREA' ||
+                targetTag === 'SELECT' ||
+                activeTag === 'INPUT' ||
+                activeTag === 'TEXTAREA' ||
+                activeTag === 'SELECT' ||
+                target?.isContentEditable ||
+                activeEl?.isContentEditable ||
+                target?.closest('[role="dialog"], [role="menu"]') ||
+                activeEl?.closest('[role="dialog"], [role="menu"]')
+            ) {
                 return;
             }
 
@@ -129,6 +143,16 @@ const MessageStream = () => {
                 setSelectedMessageId(prevMsg.id);
                 virtuosoRef.current?.scrollToIndex({ index: prevIndex, align: 'center', behavior: 'auto' });
             } else if (e.key === 'Enter' && selectedMessageId) {
+                if (
+                    targetTag === 'BUTTON' ||
+                    targetTag === 'A' ||
+                    activeTag === 'BUTTON' ||
+                    activeTag === 'A' ||
+                    target?.closest('button, a') ||
+                    activeEl?.closest('button, a')
+                ) {
+                    return;
+                }
                 const sel = activeMessages.find(m => m.id === selectedMessageId);
                 if (sel) {
                     setInspectorOpen(true);

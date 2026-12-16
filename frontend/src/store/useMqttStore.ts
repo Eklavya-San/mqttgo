@@ -144,14 +144,21 @@ function decodePayload(payload: unknown): string {
 const textEncoder = new TextEncoder();
 
 function normalizeMessage(msg: any): Message {
-  if (typeof msg.timestampMs === "number" && typeof msg.payloadBytes === "number") {
+  if (msg.id && typeof msg.timestampMs === "number" && typeof msg.payloadBytes === "number") {
     return msg;
   }
+  const id = msg.id || crypto.randomUUID();
   const payload = decodePayload(msg.payload);
   const parsedTime = msg.timestamp ? new Date(msg.timestamp).getTime() : NaN;
-  const timestampMs = Number.isFinite(parsedTime) ? parsedTime : Date.now();
-  const payloadBytes = textEncoder.encode(payload).length;
-  return { ...msg, payload, timestampMs, payloadBytes };
+  const timestampMs =
+    typeof msg.timestampMs === "number"
+      ? msg.timestampMs
+      : Number.isFinite(parsedTime)
+        ? parsedTime
+        : Date.now();
+  const payloadBytes =
+    typeof msg.payloadBytes === "number" ? msg.payloadBytes : textEncoder.encode(payload).length;
+  return { ...msg, id, payload, timestampMs, payloadBytes };
 }
 
 function upsertConnection(
@@ -504,7 +511,14 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
     try {
       await App.Disconnect(id);
     } finally {
-      get().setStatus(id, "DISCONNECTED");
+      set((state) => {
+        const nextErrors = { ...state.connectionErrors };
+        delete nextErrors[id];
+        return {
+          statuses: { ...state.statuses, [id]: "DISCONNECTED" },
+          connectionErrors: nextErrors,
+        };
+      });
     }
   },
 

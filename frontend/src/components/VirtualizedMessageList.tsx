@@ -156,7 +156,7 @@ const MessageRow = React.memo(({
                     )}
 
                     {msg.retain && (
-                        <span className="inline-flex items-center px-1.5 h-4 rounded text-[10px] font-mono font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 shrink-0">
+                        <span className="inline-flex items-center px-1.5 h-4 rounded text-[10px] font-mono font-semibold text-amber-800 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 shrink-0">
                             R
                         </span>
                     )}
@@ -425,7 +425,7 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = React.memo
         setUnseenCount(0);
     }, [listRef, messages.length]);
 
-    const computeItemKey = useCallback((_: number, item: StreamMessage) => item.id, []);
+    const computeItemKey = useCallback((index: number, item: StreamMessage) => item.id || String(index), []);
 
     const followOutput = useCallback((atBottom: boolean) => (atBottom ? 'smooth' : false), []);
 

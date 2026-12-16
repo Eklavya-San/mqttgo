@@ -565,7 +565,7 @@ export const PayloadInspector: React.FC = () => {
                         {message.retain && (
                             <Badge
                                 variant="outline"
-                                className="font-mono text-[10px] h-5 px-1.5 text-amber-700 dark:text-amber-400 border-amber-500/30 bg-amber-500/10"
+                                className="font-mono text-[10px] h-5 px-1.5 text-amber-800 dark:text-amber-400 border-amber-500/30 bg-amber-500/10"
                             >
                                 Retained
                             </Badge>
