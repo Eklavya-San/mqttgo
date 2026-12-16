@@ -20,6 +20,8 @@ export interface Message {
   properties?: any;
 }
 
+export type MqttMessage = Message;
+
 export type ThemeMode = 'light' | 'dark' | 'oled' | 'system';
 
 interface ConnectionState {
@@ -384,15 +386,16 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   },
 
   deleteConnection: async (id) => {
-    const { connections, activeConnectionId, statuses, disconnect } = get();
+    const { connections, statuses, disconnect } = get();
     if (statuses[id] === "CONNECTED") {
       await disconnect(id);
     }
     const updated = connections.filter((c) => c.id !== id);
-    set({
+    set((state) => ({
       connections: updated as any,
-      activeConnectionId: activeConnectionId === id ? null : activeConnectionId,
-    });
+      activeConnectionId: state.activeConnectionId === id ? null : state.activeConnectionId,
+      selectedMessageId: state.activeConnectionId === id ? null : state.selectedMessageId,
+    }));
     await App.SaveConnections(updated as any);
   },
 

@@ -43,8 +43,8 @@ export function StatusBar({ appVersion }: StatusBarProps) {
         : (isConnecting || anyConnecting ? 'CONNECTING' : 'IDLE');
 
     const allOrActiveMessages = useMemo(() => {
-        if (activeConnectionId && messages[activeConnectionId]) {
-            return messages[activeConnectionId];
+        if (activeConnectionId) {
+            return messages[activeConnectionId] ?? [];
         }
         return Object.values(messages).flat();
     }, [activeConnectionId, messages]);
@@ -116,7 +116,7 @@ export function StatusBar({ appVersion }: StatusBarProps) {
     const cpuValue = useMemo(() => {
         const raw = sysStats.cpu || '0.0%';
         const num = parseFloat(raw.replace('%', '')) || 0;
-        const color = num > 75 ? 'text-rose-500 font-bold' : num > 35 ? 'text-amber-500' : 'text-foreground';
+        const color = num > 75 ? 'text-rose-700 dark:text-rose-400 font-bold' : num > 35 ? 'text-amber-700 dark:text-amber-400' : 'text-foreground';
         const text = raw.endsWith('%') ? raw : `${raw}%`;
         return { text: `CPU ${text}`, color };
     }, [sysStats.cpu]);
@@ -143,8 +143,8 @@ export function StatusBar({ appVersion }: StatusBarProps) {
                     <span
                         className={cn(
                             "font-semibold tracking-tight",
-                            systemStatus === 'OPERATIONAL' && "text-emerald-500",
-                            systemStatus === 'CONNECTING' && "text-blue-500 animate-pulse",
+                            systemStatus === 'OPERATIONAL' && "text-emerald-700 dark:text-emerald-400",
+                            systemStatus === 'CONNECTING' && "text-blue-700 dark:text-blue-400 animate-pulse",
                             systemStatus === 'IDLE' && "text-muted-foreground"
                         )}
                     >

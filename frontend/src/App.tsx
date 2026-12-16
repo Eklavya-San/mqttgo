@@ -38,23 +38,21 @@ import {
 import { Toaster, toast } from 'sonner';
 
 function App() {
-    const {
-        loadConnections,
-        currentView,
-        activeConnectionId,
-        connections,
-        statuses,
-        connectionErrors,
-        disconnect,
-        connect,
-        addConnection,
-        updateConnection,
-        clearMessages,
-        exportMessages,
-        selectedTopicFilter,
-        theme,
-        setPublisherOpen,
-    } = useMqttStore();
+    const loadConnections = useMqttStore(s => s.loadConnections);
+    const currentView = useMqttStore(s => s.currentView);
+    const activeConnectionId = useMqttStore(s => s.activeConnectionId);
+    const connections = useMqttStore(s => s.connections);
+    const statuses = useMqttStore(s => s.statuses);
+    const connectionErrors = useMqttStore(s => s.connectionErrors);
+    const disconnect = useMqttStore(s => s.disconnect);
+    const connect = useMqttStore(s => s.connect);
+    const addConnection = useMqttStore(s => s.addConnection);
+    const updateConnection = useMqttStore(s => s.updateConnection);
+    const clearMessages = useMqttStore(s => s.clearMessages);
+    const exportMessages = useMqttStore(s => s.exportMessages);
+    const selectedTopicFilter = useMqttStore(s => s.selectedTopicFilter);
+    const theme = useMqttStore(s => s.theme);
+    const setPublisherOpen = useMqttStore(s => s.setPublisherOpen);
 
     const [appVersion, setAppVersion] = useState('0.0.0');
     const [isAddBrokerModalOpen, setIsAddBrokerModalOpen] = useState(false);
