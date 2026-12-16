@@ -51,7 +51,7 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
     setSelectedTopicFilter,
     toggleExplorer,
     toggleInspector,
-    setPublisherOpen,
+    togglePublisher,
     theme,
     setTheme,
   } = useMqttStore();
@@ -196,7 +196,7 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
             <span>Toggle Inspector</span>
             <CommandShortcut>⌘I</CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => { setPublisherOpen(true); setOpen(false); }}>
+          <CommandItem onSelect={() => { togglePublisher(); setOpen(false); }}>
             <Send className="mr-2 h-4 w-4 text-primary" />
             <span>Toggle Publisher</span>
             <CommandShortcut>⌘P</CommandShortcut>

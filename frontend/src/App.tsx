@@ -54,6 +54,7 @@ function App() {
     const selectedTopicFilter = useMqttStore(s => s.selectedTopicFilter);
     const theme = useMqttStore(s => s.theme);
     const setPublisherOpen = useMqttStore(s => s.setPublisherOpen);
+    const togglePublisher = useMqttStore(s => s.togglePublisher);
     const isExplorerOpen = useMqttStore(s => s.isExplorerOpen);
     const toggleExplorer = useMqttStore(s => s.toggleExplorer);
     const isInspectorOpen = useMqttStore(s => s.isInspectorOpen);
@@ -89,13 +90,15 @@ function App() {
                     toggleExplorer();
                 } else if (key === 'p') {
                     e.preventDefault();
-                    setPublisherOpen(true);
+                    if (currentView === 'connections' && activeConnectionId) {
+                        togglePublisher();
+                    }
                 }
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [toggleInspector, toggleExplorer, setPublisherOpen]);
+    }, [toggleInspector, toggleExplorer, togglePublisher, currentView, activeConnectionId]);
 
     useEffect(() => {
         const panel = explorerPanelRef.current;
@@ -105,7 +108,7 @@ function App() {
         } else if (!isExplorerOpen && !panel.isCollapsed()) {
             panel.collapse();
         }
-    }, [isExplorerOpen]);
+    }, [isExplorerOpen, currentView]);
 
     useEffect(() => {
         loadConnections();

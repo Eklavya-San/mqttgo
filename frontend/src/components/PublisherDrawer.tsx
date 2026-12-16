@@ -71,12 +71,14 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
         messages,
         isPublisherOpen,
         setPublisherOpen,
+        isPublisherExpanded: isExpanded,
+        setPublisherExpanded: setIsExpanded,
+        togglePublisher,
         pendingPublisherLoad,
         setPendingPublisherLoad,
     } = useMqttStore();
 
     // Drawer collapse state
-    const [isExpanded, setIsExpanded] = useState(false);
     const shouldFocusRef = useRef(false);
 
     // Sync with global isPublisherOpen: expand the drawer and reset the flag.
@@ -86,7 +88,7 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
             setIsExpanded(true);
             setPublisherOpen(false);
         }
-    }, [isPublisherOpen, setPublisherOpen]);
+    }, [isPublisherOpen, setPublisherOpen, setIsExpanded]);
 
     // Form state
     const [topic, setTopic] = useState('test/topic');
@@ -125,7 +127,7 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
             setIsExpanded(true);
             setPendingPublisherLoad(null);
         }
-    }, [pendingPublisherLoad, activeConnectionId, setPendingPublisherLoad]);
+    }, [pendingPublisherLoad, activeConnectionId, setPendingPublisherLoad, setIsExpanded]);
 
     useEffect(() => {
         if (isExpanded && shouldFocusRef.current) {
@@ -152,7 +154,7 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
         },
         expand: () => setIsExpanded(true),
         collapse: () => setIsExpanded(false),
-        toggle: () => setIsExpanded(prev => !prev),
+        toggle: () => togglePublisher(),
         setTopic: (t) => setTopic(t),
         setPayload: (p) => setPayload(p),
     }));
