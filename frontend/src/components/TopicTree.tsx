@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { Virtuoso } from 'react-virtuoso';
 import { useMqttStore } from '../store/useMqttStore';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -21,168 +22,48 @@ export interface TopicNode {
     name: string;
     fullPath: string;
     count: number;
-    rate: number;
+    timestamps: number[];
     children: Record<string, TopicNode>;
     isSubscription?: boolean;
 }
 
+interface FlatTreeNode {
+    depth: number;
+    node: TopicNode;
+    fullPath: string;
+    hasChildren: boolean;
+    isExpanded: boolean;
+}
+
 const formatRate = (rate: number): string => {
     if (rate >= 10) return `${Math.round(rate)} msg/s`;
-    if (rate >= 1) return `${rate.toFixed(1)} msg/s`;
     return `${rate.toFixed(1)} msg/s`;
 };
 
-interface TreeNodeProps {
-    node: TopicNode;
-    depth?: number;
-    expandedNodes: Record<string, boolean>;
-    toggleExpand: (path: string) => void;
-    selectedTopicFilter: string | null;
-    onSelectTopic: (path: string) => void;
-    searchQuery: string;
-}
+const filterTree = (node: TopicNode, query: string): TopicNode | null => {
+    const q = query.trim().toLowerCase();
+    if (!q) return node;
 
-const TreeNode: React.FC<TreeNodeProps> = ({
-    node,
-    depth = 0,
-    expandedNodes,
-    toggleExpand,
-    selectedTopicFilter,
-    onSelectTopic,
-    searchQuery,
-}) => {
-    const [copied, setCopied] = useState(false);
-    const childKeys = Object.keys(node.children).sort();
-    const hasChildren = childKeys.length > 0;
-    const isExpanded = searchQuery.trim() !== '' ? true : (expandedNodes[node.fullPath] ?? true);
-    const isSelected = selectedTopicFilter === node.fullPath;
+    const selfMatches =
+        node.name.toLowerCase().includes(q) ||
+        node.fullPath.toLowerCase().includes(q);
 
-    const handleCopy = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        navigator.clipboard.writeText(node.fullPath);
-        setCopied(true);
-        toast.success(`Copied topic: ${node.fullPath}`);
-        setTimeout(() => setCopied(false), 1500);
-    };
+    const filteredChildren: Record<string, TopicNode> = {};
+    for (const [key, child] of Object.entries(node.children)) {
+        const match = filterTree(child, query);
+        if (match) {
+            filteredChildren[key] = match;
+        }
+    }
 
-    return (
-        <div className="flex flex-col select-none">
-            <div
-                onClick={() => onSelectTopic(node.fullPath)}
-                style={{ paddingLeft: `${depth * 14 + 6}px` }}
-                className={cn(
-                    "group relative flex items-center justify-between py-1.5 pr-2 rounded-md transition-colors cursor-pointer text-xs border border-transparent min-h-[28px]",
-                    isSelected
-                        ? "bg-primary/15 text-primary border-primary/30 font-medium"
-                        : "hover:bg-accent/50 text-foreground"
-                )}
-                title={node.fullPath}
-            >
-                <div className="flex items-center gap-1.5 min-w-0 flex-1 mr-1">
-                    {/* Expand/Collapse Chevron */}
-                    {hasChildren ? (
-                        <button
-                            type="button"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                toggleExpand(node.fullPath);
-                            }}
-                            className="p-0.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground shrink-0"
-                            aria-label={isExpanded ? "Collapse branch" : "Expand branch"}
-                        >
-                            {isExpanded ? (
-                                <ChevronDown className="w-3.5 h-3.5" />
-                            ) : (
-                                <ChevronRight className="w-3.5 h-3.5" />
-                            )}
-                        </button>
-                    ) : (
-                        <span className="w-3.5 h-3.5 inline-block shrink-0" />
-                    )}
+    if (selfMatches || Object.keys(filteredChildren).length > 0) {
+        return {
+            ...node,
+            children: filteredChildren,
+        };
+    }
 
-                    {/* Folder / Hash Icon */}
-                    {hasChildren ? (
-                        isExpanded ? (
-                            <FolderOpen className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                        ) : (
-                            <Folder className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                        )
-                    ) : (
-                        <Hash className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                    )}
-
-                    {/* Topic Segment Name */}
-                    <span className="font-mono text-[11px] truncate text-foreground" title={node.fullPath}>
-                        {node.name}
-                    </span>
-
-                    {/* Subscription Tag */}
-                    {node.isSubscription && (
-                        <span className="text-[8px] font-mono uppercase px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-bold shrink-0">
-                            sub
-                        </span>
-                    )}
-                </div>
-
-                {/* Right side: real-time rate, copy button & message count */}
-                <div className="flex items-center gap-1.5 shrink-0">
-                    {node.rate > 0 && (
-                        <span
-                            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-mono font-medium text-emerald-500 shrink-0"
-                            title={`${node.rate >= 10 ? Math.round(node.rate) : node.rate.toFixed(1)} msg/s`}
-                        >
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                            <span>{formatRate(node.rate)}</span>
-                        </span>
-                    )}
-
-                    <button
-                        type="button"
-                        onClick={handleCopy}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-muted-foreground hover:text-foreground transition-opacity cursor-pointer"
-                        title="Copy full topic path"
-                        aria-label="Copy topic"
-                    >
-                        {copied ? (
-                            <Check className="w-3 h-3 text-emerald-500" />
-                        ) : (
-                            <Copy className="w-3 h-3" />
-                        )}
-                    </button>
-
-                    <Badge
-                        variant="outline"
-                        className={cn(
-                            "h-4 min-w-[20px] px-1 py-0 text-[9px] font-mono justify-center font-semibold",
-                            node.count > 0
-                                ? "text-primary border-primary/30 bg-primary/10"
-                                : "text-muted-foreground/50 border-border/40 bg-muted/20"
-                        )}
-                    >
-                        {node.count}
-                    </Badge>
-                </div>
-            </div>
-
-            {/* Render children if expanded */}
-            {hasChildren && isExpanded && (
-                <div className="flex flex-col">
-                    {childKeys.map((key) => (
-                        <TreeNode
-                            key={node.children[key].fullPath}
-                            node={node.children[key]}
-                            depth={depth + 1}
-                            expandedNodes={expandedNodes}
-                            toggleExpand={toggleExpand}
-                            selectedTopicFilter={selectedTopicFilter}
-                            onSelectTopic={onSelectTopic}
-                            searchQuery={searchQuery}
-                        />
-                    ))}
-                </div>
-            )}
-        </div>
-    );
+    return null;
 };
 
 export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
@@ -196,19 +77,27 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
         setSelectedTopicFilter,
     } = useMqttStore();
 
-    const [searchQuery, setSearchQuery] = useState('');
-    const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
-
-    // Sliding window timer for dynamic real-time throughput decay
+    const [searchTerm, setSearchTerm] = useState('');
+    const [expandedPaths, setExpandedPaths] = useState<Record<string, boolean>>({});
+    const [copiedPath, setCopiedPath] = useState<string | null>(null);
     const [now, setNow] = useState(() => Date.now());
 
     const activeConn = connections.find((c) => c.id === activeConnectionId);
-    const activeMessages = activeConnectionId ? messages[activeConnectionId] || [] : [];
-    const newestMessageTime = activeMessages.reduce((acc, m) => {
-        if (!m || !m.timestamp) return acc;
-        const t = new Date(m.timestamp).getTime();
-        return t > acc ? t : acc;
-    }, 0);
+    const subscriptions = activeConn?.subscriptions || [];
+    const activeMessages = useMemo(() => {
+        if (!activeConnectionId) return [];
+        return isReplaying[activeConnectionId]
+            ? (replayMessages[activeConnectionId] || [])
+            : (messages[activeConnectionId] || []);
+    }, [activeConnectionId, isReplaying, replayMessages, messages]);
+
+    const newestMessageTime = useMemo(() => {
+        return activeMessages.reduce((acc, m) => {
+            if (!m || !m.timestamp) return acc;
+            const t = new Date(m.timestamp).getTime();
+            return !Number.isNaN(t) && t > acc ? t : acc;
+        }, 0);
+    }, [activeMessages]);
 
     // Only tick while messages are recent (last 15s); stop the timer when idle
     useEffect(() => {
@@ -225,65 +114,19 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
         }, 1000);
         return () => clearInterval(interval);
     }, [activeMessages.length, newestMessageTime]);
-    const subscriptions = activeConn?.subscriptions || [];
 
-    // Aggregate message counts per topic string
-    const topicCounts = useMemo(() => {
-        const counts = new Map<string, number>();
-        if (!activeConnectionId) return counts;
-
-        const msgs = isReplaying[activeConnectionId]
-            ? (replayMessages[activeConnectionId] || [])
-            : (messages[activeConnectionId] || []);
-
-        for (const msg of msgs) {
-            if (msg && msg.topic) {
-                counts.set(msg.topic, (counts.get(msg.topic) || 0) + 1);
-            }
-        }
-        return counts;
-    }, [activeConnectionId, messages, replayMessages, isReplaying]);
-
-    // Aggregate real-time message frequency (msg/s) per topic over a sliding 5s window
-    const topicRates = useMemo(() => {
-        const countsInWindow = new Map<string, number>();
-        if (!activeConnectionId) return new Map<string, number>();
-
-        const msgs = isReplaying[activeConnectionId]
-            ? (replayMessages[activeConnectionId] || [])
-            : (messages[activeConnectionId] || []);
-
-        const windowSec = 5;
-        const windowMs = windowSec * 1000;
-
-        for (const msg of msgs) {
-            if (!msg || !msg.topic || !msg.timestamp) continue;
-            const msgTime = new Date(msg.timestamp).getTime();
-            if (now - msgTime <= windowMs) {
-                countsInWindow.set(msg.topic, (countsInWindow.get(msg.topic) || 0) + 1);
-            }
-        }
-
-        const rates = new Map<string, number>();
-        for (const [topic, count] of countsInWindow.entries()) {
-            rates.set(topic, count / windowSec);
-        }
-        return rates;
-    }, [activeConnectionId, messages, replayMessages, isReplaying, now]);
-
-    // Build the hierarchical topic tree
+    // Build topology, counts, and timestamps without rate tick dependency
     const rootTree = useMemo(() => {
         const root: TopicNode = {
             name: 'root',
             fullPath: '',
             count: 0,
-            rate: 0,
+            timestamps: [],
             children: {},
         };
 
         const subscriptionSet = new Set(subscriptions.map((s) => s.topic));
 
-        // 1. Insert subscription topic paths
         for (const sub of subscriptions) {
             if (!sub.topic) continue;
             const parts = sub.topic.split('/');
@@ -298,7 +141,7 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
                         name: part || '/',
                         fullPath: currentPath,
                         count: 0,
-                        rate: 0,
+                        timestamps: [],
                         children: {},
                         isSubscription: subscriptionSet.has(currentPath),
                     };
@@ -309,13 +152,17 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
             }
         }
 
-        // 2. Insert message topics and accumulate counts & rates
-        for (const [topic, count] of topicCounts.entries()) {
-            if (!topic) continue;
-            root.count += count;
-            const rate = topicRates.get(topic) || 0;
-            root.rate += rate;
-            const parts = topic.split('/');
+        for (const msg of activeMessages) {
+            if (!msg || !msg.topic) continue;
+            const msgTime = msg.timestamp ? new Date(msg.timestamp).getTime() : 0;
+            const validTime = !Number.isNaN(msgTime) && msgTime > 0 ? msgTime : 0;
+
+            root.count += 1;
+            if (validTime > 0) {
+                root.timestamps.push(validTime);
+            }
+
+            const parts = msg.topic.split('/');
             let current = root;
             let currentPath = '';
 
@@ -327,64 +174,118 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
                         name: part || '/',
                         fullPath: currentPath,
                         count: 0,
-                        rate: 0,
+                        timestamps: [],
                         children: {},
                         isSubscription: subscriptionSet.has(currentPath),
                     };
                 }
                 current = current.children[part];
-                current.count += count;
-                current.rate += rate;
+                current.count += 1;
+                if (validTime > 0) {
+                    current.timestamps.push(validTime);
+                }
             }
         }
 
         return root;
-    }, [subscriptions, topicCounts, topicRates]);
+    }, [activeMessages, subscriptions]);
 
-    // Recursive search filter function
-    const filterTree = useCallback((node: TopicNode, query: string): TopicNode | null => {
-        if (!query.trim()) return node;
-        const q = query.trim().toLowerCase();
-        const selfMatches =
-            node.name.toLowerCase().includes(q) ||
-            node.fullPath.toLowerCase().includes(q);
-
-        const filteredChildren: Record<string, TopicNode> = {};
-        for (const [key, child] of Object.entries(node.children)) {
-            const match = filterTree(child, query);
-            if (match) {
-                filteredChildren[key] = match;
+    const activeTopicCount = useMemo(() => {
+        const topics = new Set<string>();
+        for (const msg of activeMessages) {
+            if (msg && msg.topic) {
+                topics.add(msg.topic);
             }
         }
+        return topics.size;
+    }, [activeMessages]);
 
-        if (selfMatches || Object.keys(filteredChildren).length > 0) {
-            return {
-                ...node,
-                children: filteredChildren,
-            };
-        }
+    // Compute sliding 5s message rates on a separate memo keyed on [rootTree, now]
+    const topicRates = useMemo(() => {
+        const rates = new Map<string, number>();
+        const windowSec = 5;
+        const windowMs = windowSec * 1000;
 
-        return null;
-    }, []);
+        const visit = (node: TopicNode) => {
+            if (node.timestamps.length > 0) {
+                let countInWindow = 0;
+                for (let i = 0; i < node.timestamps.length; i++) {
+                    if (now - node.timestamps[i] <= windowMs) {
+                        countInWindow++;
+                    }
+                }
+                if (countInWindow > 0) {
+                    rates.set(node.fullPath, countInWindow / windowSec);
+                }
+            }
+            for (const child of Object.values(node.children)) {
+                visit(child);
+            }
+        };
 
-    const displayedTree = useMemo(() => {
-        return filterTree(rootTree, searchQuery);
-    }, [rootTree, searchQuery, filterTree]);
+        visit(rootTree);
+        return rates;
+    }, [rootTree, now]);
 
-    const toggleExpand = (path: string) => {
-        setExpandedNodes((prev) => ({
+    // Flatten visible tree nodes for virtualized rendering
+    const visibleNodes = useMemo<FlatTreeNode[]>(() => {
+        const trimmedQuery = searchTerm.trim();
+        const isSearching = trimmedQuery !== '';
+        const displayedRoot = isSearching ? filterTree(rootTree, trimmedQuery) : rootTree;
+        if (!displayedRoot) return [];
+
+        const result: FlatTreeNode[] = [];
+
+        const flatten = (parent: TopicNode, depth: number) => {
+            const childKeys = Object.keys(parent.children).sort();
+            for (const key of childKeys) {
+                const child = parent.children[key];
+                const grandChildKeys = Object.keys(child.children);
+                const hasChildren = grandChildKeys.length > 0;
+                const isExpanded = isSearching ? true : (expandedPaths[child.fullPath] ?? true);
+
+                result.push({
+                    depth,
+                    node: child,
+                    fullPath: child.fullPath,
+                    hasChildren,
+                    isExpanded,
+                });
+
+                if (hasChildren && isExpanded) {
+                    flatten(child, depth + 1);
+                }
+            }
+        };
+
+        flatten(displayedRoot, 0);
+        return result;
+    }, [rootTree, expandedPaths, searchTerm]);
+
+    const toggleExpand = useCallback((path: string) => {
+        setExpandedPaths((prev) => ({
             ...prev,
             [path]: !(prev[path] ?? true),
         }));
-    };
+    }, []);
 
-    const handleSelectTopic = (path: string) => {
+    const handleSelectTopic = useCallback((path: string) => {
         if (selectedTopicFilter === path) {
             setSelectedTopicFilter(null);
         } else {
             setSelectedTopicFilter(path);
         }
-    };
+    }, [selectedTopicFilter, setSelectedTopicFilter]);
+
+    const handleCopyTopic = useCallback((e: React.MouseEvent, fullPath: string) => {
+        e.stopPropagation();
+        navigator.clipboard.writeText(fullPath);
+        setCopiedPath(fullPath);
+        toast.success(`Copied topic: ${fullPath}`);
+        setTimeout(() => {
+            setCopiedPath((prev) => (prev === fullPath ? null : prev));
+        }, 1500);
+    }, []);
 
     const handleExpandAll = () => {
         const newExpanded: Record<string, boolean> = {};
@@ -395,7 +296,7 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
             Object.values(node.children).forEach(expandRecursive);
         };
         expandRecursive(rootTree);
-        setExpandedNodes(newExpanded);
+        setExpandedPaths(newExpanded);
     };
 
     const handleCollapseAll = () => {
@@ -407,11 +308,10 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
             Object.values(node.children).forEach(collapseRecursive);
         };
         collapseRecursive(rootTree);
-        setExpandedNodes(newExpanded);
+        setExpandedPaths(newExpanded);
     };
 
-    const topLevelKeys = displayedTree ? Object.keys(displayedTree.children).sort() : [];
-    const hasAnyTopics = topLevelKeys.length > 0;
+    const totalRate = topicRates.get('') || 0;
 
     if (!activeConnectionId) {
         return (
@@ -433,15 +333,15 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
                     <Search className="absolute left-2.5 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
                     <input
                         type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
                         placeholder="⌕ Filter topics..."
                         className="w-full bg-background border border-input rounded-md pl-8 pr-7 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 font-mono focus:outline-none focus:ring-1 focus:ring-ring"
                     />
-                    {searchQuery && (
+                    {searchTerm && (
                         <button
                             type="button"
-                            onClick={() => setSearchQuery('')}
+                            onClick={() => setSearchTerm('')}
                             className="absolute right-2 text-muted-foreground hover:text-foreground p-0.5 rounded"
                             aria-label="Clear topic search"
                         >
@@ -452,7 +352,7 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
 
                 <div className="flex items-center justify-between text-[10px] text-muted-foreground px-0.5">
                     <div className="flex items-center gap-1.5">
-                        <span className="font-mono">{topicCounts.size} active topics</span>
+                        <span className="font-mono tabular-nums">{activeTopicCount} active topics</span>
                     </div>
                     <div className="flex items-center gap-1">
                         <button
@@ -492,18 +392,18 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
                         <span className="font-mono text-xs">All Topics</span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                        {rootTree.rate > 0 && (
+                        {totalRate > 0 && (
                             <span
-                                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-mono text-emerald-400 font-medium shrink-0"
-                                title={`${rootTree.rate >= 10 ? Math.round(rootTree.rate) : rootTree.rate.toFixed(1)} msg/s total`}
+                                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-medium shrink-0"
+                                title={`${totalRate >= 10 ? Math.round(totalRate) : totalRate.toFixed(1)} msg/s total`}
                             >
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                                <span>{formatRate(rootTree.rate)}</span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
+                                <span>{formatRate(totalRate)}</span>
                             </span>
                         )}
                         <Badge
                             variant="outline"
-                            className="h-4 px-1 py-0 text-[9px] font-mono text-primary border-primary/30 bg-primary/10"
+                            className="h-4 px-1 py-0 text-[9px] font-mono tabular-nums text-primary border-primary/30 bg-primary/10"
                         >
                             {rootTree.count}
                         </Badge>
@@ -532,33 +432,127 @@ export const TopicTree: React.FC<{ className?: string }> = ({ className }) => {
                 )}
             </div>
 
-            {/* Tree Items List */}
-            <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
-                {!hasAnyTopics ? (
+            {/* Virtualized Tree Items List */}
+            <div className="flex-1 min-h-0">
+                {visibleNodes.length === 0 ? (
                     <div className="px-3 py-10 text-center flex flex-col items-center justify-center gap-1.5 text-muted-foreground">
                         <Hash className="w-6 h-6 opacity-30 mb-1" />
                         <span className="text-xs font-medium text-foreground">
-                            {searchQuery ? "No matching topics" : "No topics discovered yet"}
+                            {searchTerm ? "No matching topics" : "No topics discovered yet"}
                         </span>
                         <p className="text-[11px] text-muted-foreground max-w-[180px] leading-relaxed">
-                            {searchQuery
-                                ? `No topics match "${searchQuery}"`
+                            {searchTerm
+                                ? `No topics match "${searchTerm}"`
                                 : "Subscribed topics and received messages will form the hierarchy here"}
                         </p>
                     </div>
                 ) : (
-                    topLevelKeys.map((key) => (
-                        <TreeNode
-                            key={displayedTree!.children[key].fullPath}
-                            node={displayedTree!.children[key]}
-                            depth={0}
-                            expandedNodes={expandedNodes}
-                            toggleExpand={toggleExpand}
-                            selectedTopicFilter={selectedTopicFilter}
-                            onSelectTopic={handleSelectTopic}
-                            searchQuery={searchQuery}
-                        />
-                    ))
+                    <Virtuoso
+                        className="h-full"
+                        data={visibleNodes}
+                        fixedItemHeight={28}
+                        computeItemKey={(_, item) => item.fullPath}
+                        itemContent={(_, item) => {
+                            const { depth, node, fullPath, hasChildren, isExpanded } = item;
+                            const isSelected = selectedTopicFilter === fullPath;
+                            const rate = topicRates.get(fullPath) || 0;
+                            const isCopied = copiedPath === fullPath;
+
+                            return (
+                                <div
+                                    onClick={() => handleSelectTopic(fullPath)}
+                                    style={{ paddingLeft: `${depth * 14 + 6}px` }}
+                                    className={cn(
+                                        "group relative mx-1.5 flex items-center justify-between pr-2 rounded-md transition-colors cursor-pointer text-xs border border-transparent h-7",
+                                        isSelected
+                                            ? "bg-primary/15 text-primary border-primary/30 font-medium"
+                                            : "hover:bg-accent/50 text-foreground"
+                                    )}
+                                    title={fullPath}
+                                >
+                                    <div className="flex items-center gap-1.5 min-w-0 flex-1 mr-1">
+                                        {hasChildren ? (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    toggleExpand(fullPath);
+                                                }}
+                                                className="p-0.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground shrink-0"
+                                                aria-label={isExpanded ? "Collapse branch" : "Expand branch"}
+                                            >
+                                                {isExpanded ? (
+                                                    <ChevronDown className="w-3.5 h-3.5" />
+                                                ) : (
+                                                    <ChevronRight className="w-3.5 h-3.5" />
+                                                )}
+                                            </button>
+                                        ) : (
+                                            <span className="w-3.5 h-3.5 inline-block shrink-0" />
+                                        )}
+
+                                        {hasChildren ? (
+                                            isExpanded ? (
+                                                <FolderOpen className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                            ) : (
+                                                <Folder className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                            )
+                                        ) : (
+                                            <Hash className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                        )}
+
+                                        <span className="font-mono text-[11px] truncate text-foreground" title={fullPath}>
+                                            {node.name}
+                                        </span>
+
+                                        {node.isSubscription && (
+                                            <span className="text-[8px] font-mono uppercase px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-bold shrink-0">
+                                                sub
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        {rate > 0 && (
+                                            <span
+                                                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-mono tabular-nums font-medium text-emerald-700 dark:text-emerald-400 shrink-0"
+                                                title={`${rate >= 10 ? Math.round(rate) : rate.toFixed(1)} msg/s`}
+                                            >
+                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse shrink-0" />
+                                                <span>{formatRate(rate)}</span>
+                                            </span>
+                                        )}
+
+                                        <button
+                                            type="button"
+                                            onClick={(e) => handleCopyTopic(e, fullPath)}
+                                            className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-muted-foreground hover:text-foreground transition-opacity cursor-pointer"
+                                            title="Copy full topic path"
+                                            aria-label="Copy topic"
+                                        >
+                                            {isCopied ? (
+                                                <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                            ) : (
+                                                <Copy className="w-3 h-3" />
+                                            )}
+                                        </button>
+
+                                        <Badge
+                                            variant="outline"
+                                            className={cn(
+                                                "h-4 min-w-[20px] px-1 py-0 text-[9px] font-mono tabular-nums justify-center font-semibold",
+                                                node.count > 0
+                                                    ? "text-primary border-primary/30 bg-primary/10"
+                                                    : "text-muted-foreground border-border/60 bg-muted/30"
+                                            )}
+                                        >
+                                            {node.count}
+                                        </Badge>
+                                    </div>
+                                </div>
+                            );
+                        }}
+                    />
                 )}
             </div>
         </div>
