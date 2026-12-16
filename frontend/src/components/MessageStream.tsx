@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { parseFilterQuery, matchesFilter, removeTokenFromQuery } from '@/lib/filterQuery';
-import MessageDetailSheet from './MessageDetailSheet';
 import PublisherDrawer, { PublisherDrawerRef } from './PublisherDrawer';
 import VirtualizedMessageList, { EmptyStateConfig, StreamMessage } from './VirtualizedMessageList';
 
@@ -38,7 +37,6 @@ const MessageStream = () => {
         searchFilter, setSearchFilter, bufferCapacity, setBufferCapacity,
         selectedMessageId, setSelectedMessageId, setInspectorOpen,
     } = useMqttStore();
-    const [inspectingMsg, setInspectingMsg] = useState<StreamMessage | null>(null);
     const virtuosoRef = useRef<VirtuosoHandle>(null);
     const publisherRef = useRef<PublisherDrawerRef>(null);
 
@@ -134,7 +132,6 @@ const MessageStream = () => {
                 const sel = activeMessages.find(m => m.id === selectedMessageId);
                 if (sel) {
                     setInspectorOpen(true);
-                    setInspectingMsg(sel);
                 }
             }
         };
@@ -146,7 +143,6 @@ const MessageStream = () => {
     const handleSelectMessage = useCallback((msg: StreamMessage) => {
         setSelectedMessageId(msg.id);
         setInspectorOpen(true);
-        setInspectingMsg(msg);
     }, [setSelectedMessageId, setInspectorOpen]);
 
     const handleCopyTopic = useCallback((msg: StreamMessage) => {
@@ -458,21 +454,6 @@ const MessageStream = () => {
 
             {/* Publisher Drawer */}
             <PublisherDrawer ref={publisherRef} />
-
-            {/* Message Detail Sheet */}
-            <MessageDetailSheet
-                open={!!inspectingMsg}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setInspectingMsg(null);
-                        setInspectorOpen(false);
-                    }
-                }}
-                message={inspectingMsg}
-                onLoadIntoPublisher={(topic, payload) => {
-                    handleLoadIntoPublisher(topic, payload, inspectingMsg?.qos, inspectingMsg?.retain);
-                }}
-            />
         </section>
     );
 };

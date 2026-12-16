@@ -7,6 +7,7 @@ import AppSidebar from './components/AppSidebar';
 import BrokerNavigationSidebar from './components/BrokerNavigationSidebar';
 import MessageStream from './components/MessageStream';
 import GlobalStream from './components/GlobalStream';
+import PayloadInspector from './components/PayloadInspector';
 import CommandMenu from './components/CommandMenu';
 import ConnectionModal from './components/ConnectionModal';
 import StatusBar from './components/StatusBar';
@@ -22,6 +23,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import {
     Network,
     Power,
@@ -53,10 +55,35 @@ function App() {
     const selectedTopicFilter = useMqttStore(s => s.selectedTopicFilter);
     const theme = useMqttStore(s => s.theme);
     const setPublisherOpen = useMqttStore(s => s.setPublisherOpen);
+    const isInspectorOpen = useMqttStore(s => s.isInspectorOpen);
+    const setInspectorOpen = useMqttStore(s => s.setInspectorOpen);
+    const toggleInspector = useMqttStore(s => s.toggleInspector);
 
     const [appVersion, setAppVersion] = useState('0.0.0');
     const [isAddBrokerModalOpen, setIsAddBrokerModalOpen] = useState(false);
     const [editingBroker, setEditingBroker] = useState<mqtt.ConnectionConfig | null>(null);
+    const [isDesktop, setIsDesktop] = useState(() =>
+        typeof window !== 'undefined' ? window.innerWidth >= 1100 : true
+    );
+
+    useEffect(() => {
+        const mq = window.matchMedia('(min-width: 1100px)');
+        const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+        setIsDesktop(mq.matches);
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+    }, []);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+                e.preventDefault();
+                toggleInspector();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [toggleInspector]);
 
     useEffect(() => {
         loadConnections();
@@ -105,11 +132,11 @@ function App() {
                     <main className="flex-1 flex flex-col bg-background overflow-hidden relative">
                         {currentView === 'connections' && (
                             <ResizablePanelGroup direction="horizontal" className="flex-1 overflow-hidden">
-                                <ResizablePanel defaultSize={24} minSize={18} maxSize={40} collapsible>
+                                <ResizablePanel id="sidebar" order={1} defaultSize={24} minSize={18} maxSize={40} collapsible>
                                     <BrokerNavigationSidebar />
                                 </ResizablePanel>
                                 <ResizableHandle withHandle />
-                                <ResizablePanel defaultSize={76} minSize={50}>
+                                <ResizablePanel id="stream" order={2} defaultSize={76} minSize={35}>
                                     <div className="flex-1 flex flex-col h-full overflow-hidden">
                                         {!activeConnectionId ? (
                                             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-card/20">
@@ -283,10 +310,61 @@ function App() {
                                         )}
                                     </div>
                                 </ResizablePanel>
+                                {isDesktop && isInspectorOpen && (
+                                    <>
+                                        <ResizableHandle withHandle />
+                                        <ResizablePanel
+                                            id="inspector"
+                                            order={3}
+                                            defaultSize={30}
+                                            minSize={22}
+                                            maxSize={45}
+                                            collapsible
+                                            onCollapse={() => setInspectorOpen(false)}
+                                        >
+                                            <PayloadInspector />
+                                        </ResizablePanel>
+                                    </>
+                                )}
                             </ResizablePanelGroup>
                         )}
                         
-                        {currentView === 'global' && <GlobalStream />}
+                        {currentView === 'global' && (
+                            <ResizablePanelGroup direction="horizontal" className="flex-1 overflow-hidden">
+                                <ResizablePanel id="global-stream" order={1} defaultSize={70} minSize={40}>
+                                    <GlobalStream />
+                                </ResizablePanel>
+                                {isDesktop && isInspectorOpen && (
+                                    <>
+                                        <ResizableHandle withHandle />
+                                        <ResizablePanel
+                                            id="global-inspector"
+                                            order={2}
+                                            defaultSize={30}
+                                            minSize={22}
+                                            maxSize={45}
+                                            collapsible
+                                            onCollapse={() => setInspectorOpen(false)}
+                                        >
+                                            <PayloadInspector />
+                                        </ResizablePanel>
+                                    </>
+                                )}
+                            </ResizablePanelGroup>
+                        )}
+
+                        {!isDesktop && (
+                            <Sheet open={isInspectorOpen} onOpenChange={setInspectorOpen}>
+                                <SheetContent
+                                    side="right"
+                                    className="w-full sm:max-w-lg p-0 flex flex-col gap-0 bg-background border-l border-border h-full overflow-hidden [&>button]:hidden"
+                                >
+                                    <SheetTitle className="sr-only">Payload Inspector</SheetTitle>
+                                    <SheetDescription className="sr-only">Inspect MQTT message payload, hex, and diff</SheetDescription>
+                                    <PayloadInspector />
+                                </SheetContent>
+                            </Sheet>
+                        )}
                     </main>
                 </div>
 

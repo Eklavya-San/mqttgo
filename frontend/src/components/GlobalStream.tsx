@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { parseFilterQuery, matchesFilter, removeTokenFromQuery } from '@/lib/filterQuery';
-import MessageDetailSheet from './MessageDetailSheet';
 import VirtualizedMessageList, { EmptyStateConfig, StreamMessage } from './VirtualizedMessageList';
 
 const GlobalStream = () => {
@@ -24,7 +23,6 @@ const GlobalStream = () => {
         setActiveConnection, setView, searchFilter, setSearchFilter,
         setPendingPublisherLoad, selectedMessageId, setSelectedMessageId, setInspectorOpen,
     } = useMqttStore();
-    const [inspectingMsg, setInspectingMsg] = useState<StreamMessage | null>(null);
 
     const parsedFilter = useMemo(() => parseFilterQuery(searchFilter), [searchFilter]);
 
@@ -76,7 +74,6 @@ const GlobalStream = () => {
     const handleSelectMessage = useCallback((msg: StreamMessage) => {
         setSelectedMessageId(msg.id);
         setInspectorOpen(true);
-        setInspectingMsg(msg);
     }, [setSelectedMessageId, setInspectorOpen]);
 
     const handleCopyTopic = useCallback((msg: StreamMessage) => {
@@ -269,33 +266,6 @@ const GlobalStream = () => {
                     onLoadIntoPublisher={handleLoadIntoPublisher}
                 />
             </div>
-
-            {/* Message Detail Sheet */}
-            <MessageDetailSheet
-                open={!!inspectingMsg}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setInspectingMsg(null);
-                        setInspectorOpen(false);
-                    }
-                }}
-                message={inspectingMsg}
-                originBroker={inspectingMsg?.connName}
-                onLoadIntoPublisher={(topic, payload) => {
-                    if (inspectingMsg?.connId) {
-                        setPendingPublisherLoad({
-                            connectionId: inspectingMsg.connId,
-                            topic,
-                            payload,
-                            qos: inspectingMsg.qos ?? 0,
-                            retain: inspectingMsg.retain ?? false,
-                        });
-                        setActiveConnection(inspectingMsg.connId);
-                        setView('connections');
-                        toast.info(`Switched to ${inspectingMsg.connName || 'broker'} connection and loaded message into publisher`);
-                    }
-                }}
-            />
         </section>
     );
 };
