@@ -20,7 +20,7 @@ import VirtualizedMessageList, { EmptyStateConfig, StreamMessage } from './Virtu
 
 const GlobalStream = () => {
     const {
-        messages, connections, statuses, connectionErrors, clearMessages, globalPaused, toggleGlobalPause,
+        messages, connections, statuses, connectionErrors, connect, clearMessages, globalPaused, toggleGlobalPause,
         setActiveConnection, setView, searchFilter, setSearchFilter,
         setPendingPublisherLoad, selectedMessageId, setSelectedMessageId, setInspectorOpen,
     } = useMqttStore();
@@ -48,7 +48,7 @@ const GlobalStream = () => {
 
     const emptyState: EmptyStateConfig = useMemo(() => {
         const anyConnected = Object.values(statuses).some((s) => s === 'CONNECTED');
-        const firstError = Object.values(connectionErrors).find(Boolean);
+        const firstErrorEntry = Object.entries(connectionErrors).find(([, err]) => Boolean(err));
 
         if (rawMessages.length > 0 || (anyConnected && searchFilter.trim().length > 0)) {
             return {
@@ -56,10 +56,13 @@ const GlobalStream = () => {
                 onClearFilters: () => setSearchFilter(''),
             };
         }
-        if (!anyConnected && firstError) {
+        if (!anyConnected && firstErrorEntry) {
+            const [errConnId, firstError] = firstErrorEntry;
+            const errConn = connections.find((c) => c.id === errConnId);
             return {
                 type: 'error',
                 error: firstError,
+                onRetry: errConn ? () => connect(errConn) : undefined,
             };
         }
         if (!anyConnected) {
@@ -68,7 +71,7 @@ const GlobalStream = () => {
             };
         }
         return { type: 'listening' };
-    }, [statuses, connectionErrors, rawMessages.length, searchFilter, setSearchFilter]);
+    }, [statuses, connectionErrors, connections, connect, rawMessages.length, searchFilter, setSearchFilter]);
 
     const handleSelectMessage = useCallback((msg: StreamMessage) => {
         setSelectedMessageId(msg.id);
@@ -258,6 +261,7 @@ const GlobalStream = () => {
                     selectedId={selectedMessageId}
                     onSelect={handleSelectMessage}
                     emptyState={emptyState}
+                    streamKey={`global|${searchFilter}`}
                     showBrokerBadge
                     connections={connections}
                     onCopyTopic={handleCopyTopic}

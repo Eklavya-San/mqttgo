@@ -43,6 +43,7 @@ export interface VirtualizedMessageListProps {
     selectedId: string | null;
     onSelect: (msg: StreamMessage) => void;
     emptyState: EmptyStateConfig;
+    streamKey?: string;
     showBrokerBadge?: boolean;
     connections?: mqtt.ConnectionConfig[];
     onCopyTopic?: (msg: StreamMessage) => void;
@@ -169,11 +170,11 @@ const MessageRow = React.memo(({
                     <SegmentedTopic topic={msg.topic} />
 
                     <span className="font-mono text-xs text-muted-foreground truncate flex-1 min-w-0 select-text">
-                        {preview || <span className="italic text-muted-foreground/50">(empty payload)</span>}
+                        {preview || <span className="italic text-muted-foreground">(empty payload)</span>}
                     </span>
 
                     <div
-                        className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 shrink-0"
+                        className="hidden group-hover:flex group-focus-within:flex items-center gap-0.5 shrink-0"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {onCopyTopic && (
@@ -349,6 +350,7 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = React.memo
     selectedId,
     onSelect,
     emptyState,
+    streamKey,
     showBrokerBadge = false,
     connections,
     onCopyTopic,
@@ -363,6 +365,7 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = React.memo
     const [unseenCount, setUnseenCount] = useState(0);
     const prevLengthRef = useRef(messages.length);
     const prevLastIdRef = useRef<string | null>(messages[messages.length - 1]?.id ?? null);
+    const prevStreamKeyRef = useRef(streamKey);
 
     const connectionNameMap = useMemo(() => {
         if (!connections || connections.length === 0) return null;
@@ -376,6 +379,15 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = React.memo
     useEffect(() => {
         const len = messages.length;
         const lastId = len > 0 ? messages[len - 1].id : null;
+
+        if (prevStreamKeyRef.current !== streamKey) {
+            prevStreamKeyRef.current = streamKey;
+            setIsAtBottom(true);
+            setUnseenCount(0);
+            prevLengthRef.current = len;
+            prevLastIdRef.current = lastId;
+            return;
+        }
 
         if (len === 0) {
             setUnseenCount(0);
@@ -394,7 +406,7 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = React.memo
 
         prevLengthRef.current = len;
         prevLastIdRef.current = lastId;
-    }, [messages, isAtBottom]);
+    }, [messages, isAtBottom, streamKey]);
 
     const handleAtBottomStateChange = useCallback((atBottom: boolean) => {
         setIsAtBottom(atBottom);

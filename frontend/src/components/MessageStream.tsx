@@ -448,6 +448,7 @@ const MessageStream = () => {
                     selectedId={selectedMessageId}
                     onSelect={handleSelectMessage}
                     emptyState={emptyState}
+                    streamKey={`${activeConnectionId ?? ''}|${searchFilter}|${selectedTopicFilter ?? ''}|${Boolean(isReplayActive)}`}
                     onCopyTopic={handleCopyTopic}
                     onCopyPayload={handleCopyPayload}
                     onLoadIntoPublisher={handleLoadMsgIntoPublisher}
