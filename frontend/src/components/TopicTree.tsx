@@ -118,7 +118,7 @@ const TreeNode: React.FC<TreeNodeProps> = ({
 
                     {/* Subscription Tag */}
                     {node.isSubscription && (
-                        <span className="text-[8px] font-mono uppercase px-1 py-0.2 rounded bg-secondary/15 text-secondary border border-secondary/30 font-bold shrink-0">
+                        <span className="text-[8px] font-mono uppercase px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold shrink-0">
                             sub
                         </span>
                     )}

@@ -355,12 +355,12 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
                             </span>
                         ) : activeConnectionId ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground">
-                                <span className="h-1.5 w-1.5 rounded-full border border-zinc-500 bg-transparent" />
+                                <span className="h-1.5 w-1.5 rounded-full border border-muted-foreground bg-transparent" />
                                 <span className="hidden sm:inline">Offline</span>
                             </span>
                         ) : (
                             <span className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground">
-                                <span className="h-1.5 w-1.5 rounded-full bg-zinc-600" />
+                                <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                                 <span>No Broker</span>
                             </span>
                         )}

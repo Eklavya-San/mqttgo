@@ -123,7 +123,7 @@ function highlightJsonLine(line: string, lineIndex: number): React.ReactNode {
 
         if (keyMatch) {
             elements.push(
-                <span key={`${lineIndex}-${match.index}`} className="text-zinc-200 font-semibold font-mono">
+                <span key={`${lineIndex}-${match.index}`} className="text-foreground font-semibold font-mono">
                     {keyMatch}
                 </span>
             );
@@ -153,7 +153,7 @@ function highlightJsonLine(line: string, lineIndex: number): React.ReactNode {
             );
         } else if (punctMatch) {
             elements.push(
-                <span key={`${lineIndex}-${match.index}`} className="text-zinc-500 font-mono">
+                <span key={`${lineIndex}-${match.index}`} className="text-muted-foreground font-mono">
                     {punctMatch}
                 </span>
             );
@@ -466,7 +466,7 @@ export const MessageDetailSheet: React.FC<MessageDetailSheetProps> = ({
                             <div className="table w-full">
                                 {prettyLines.map((line, idx) => (
                                     <div key={idx} className="table-row leading-relaxed hover:bg-muted/20 transition-colors">
-                                        <span className="table-cell pr-3 text-right text-zinc-600 select-none text-[11px] font-mono w-8 shrink-0">
+                                        <span className="table-cell pr-3 text-right text-muted-foreground select-none text-[11px] font-mono w-8 shrink-0">
                                             {idx + 1}
                                         </span>
                                         <span className="table-cell whitespace-pre break-all pl-1">
