@@ -8,6 +8,7 @@ import {
   CommandGroup,
   CommandItem,
   CommandSeparator,
+  CommandShortcut,
 } from '@/components/ui/command';
 import {
   Server,
@@ -23,6 +24,13 @@ import {
   Bookmark,
   Tag,
   XCircle,
+  PanelLeft,
+  PanelRight,
+  Send,
+  Sun,
+  Moon,
+  Contrast,
+  Laptop,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -41,6 +49,11 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
     stopReplay,
     setSearchFilter,
     setSelectedTopicFilter,
+    toggleExplorer,
+    toggleInspector,
+    setPublisherOpen,
+    theme,
+    setTheme,
   } = useMqttStore();
 
   useEffect(() => {
@@ -173,6 +186,21 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
             <Plus className="mr-2 h-4 w-4 text-primary" />
             <span>Add New Broker</span>
           </CommandItem>
+          <CommandItem onSelect={() => { toggleExplorer(); setOpen(false); }}>
+            <PanelLeft className="mr-2 h-4 w-4 text-primary" />
+            <span>Toggle Explorer</span>
+            <CommandShortcut>⌘B</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={() => { toggleInspector(); setOpen(false); }}>
+            <PanelRight className="mr-2 h-4 w-4 text-primary" />
+            <span>Toggle Inspector</span>
+            <CommandShortcut>⌘I</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={() => { setPublisherOpen(true); setOpen(false); }}>
+            <Send className="mr-2 h-4 w-4 text-primary" />
+            <span>Toggle Publisher</span>
+            <CommandShortcut>⌘P</CommandShortcut>
+          </CommandItem>
           {activeConnectionId && (
             <>
               <CommandItem onSelect={() => {
@@ -208,6 +236,29 @@ export const CommandMenu: React.FC<{ onOpenAddBroker: () => void }> = ({ onOpenA
               </CommandItem>
             </>
           )}
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading="Theme">
+          <CommandItem onSelect={() => { setTheme('light'); setOpen(false); }}>
+            <Sun className="mr-2 h-4 w-4 text-amber-500" />
+            <span>Theme: Light</span>
+            {theme === 'light' && <CommandShortcut>Active</CommandShortcut>}
+          </CommandItem>
+          <CommandItem onSelect={() => { setTheme('dark'); setOpen(false); }}>
+            <Moon className="mr-2 h-4 w-4 text-blue-400" />
+            <span>Theme: Dark</span>
+            {theme === 'dark' && <CommandShortcut>Active</CommandShortcut>}
+          </CommandItem>
+          <CommandItem onSelect={() => { setTheme('oled'); setOpen(false); }}>
+            <Contrast className="mr-2 h-4 w-4 text-primary" />
+            <span>Theme: OLED</span>
+            {theme === 'oled' && <CommandShortcut>Active</CommandShortcut>}
+          </CommandItem>
+          <CommandItem onSelect={() => { setTheme('system'); setOpen(false); }}>
+            <Laptop className="mr-2 h-4 w-4 text-muted-foreground" />
+            <span>Theme: System</span>
+            {theme === 'system' && <CommandShortcut>Active</CommandShortcut>}
+          </CommandItem>
         </CommandGroup>
       </CommandList>
     </CommandDialog>

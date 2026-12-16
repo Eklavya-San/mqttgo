@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './App.css';
 import { useMqttStore } from './store/useMqttStore';
 import { mqtt } from '../wailsjs/go/models';
@@ -23,6 +23,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
+import type { ImperativePanelHandle } from 'react-resizable-panels';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import {
     Network,
@@ -32,7 +33,6 @@ import {
     MoreVertical,
     Send,
     Download,
-    RotateCcw,
     ChevronRight,
     AlertCircle,
     Plus,
@@ -50,14 +50,17 @@ function App() {
     const connect = useMqttStore(s => s.connect);
     const addConnection = useMqttStore(s => s.addConnection);
     const updateConnection = useMqttStore(s => s.updateConnection);
-    const clearMessages = useMqttStore(s => s.clearMessages);
     const exportMessages = useMqttStore(s => s.exportMessages);
     const selectedTopicFilter = useMqttStore(s => s.selectedTopicFilter);
     const theme = useMqttStore(s => s.theme);
     const setPublisherOpen = useMqttStore(s => s.setPublisherOpen);
+    const isExplorerOpen = useMqttStore(s => s.isExplorerOpen);
+    const toggleExplorer = useMqttStore(s => s.toggleExplorer);
     const isInspectorOpen = useMqttStore(s => s.isInspectorOpen);
     const setInspectorOpen = useMqttStore(s => s.setInspectorOpen);
     const toggleInspector = useMqttStore(s => s.toggleInspector);
+
+    const explorerPanelRef = useRef<ImperativePanelHandle>(null);
 
     const [appVersion, setAppVersion] = useState('0.0.0');
     const [isAddBrokerModalOpen, setIsAddBrokerModalOpen] = useState(false);
@@ -76,14 +79,33 @@ function App() {
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'i') {
-                e.preventDefault();
-                toggleInspector();
+            if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+                const key = e.key.toLowerCase();
+                if (key === 'i') {
+                    e.preventDefault();
+                    toggleInspector();
+                } else if (key === 'b') {
+                    e.preventDefault();
+                    toggleExplorer();
+                } else if (key === 'p') {
+                    e.preventDefault();
+                    setPublisherOpen(true);
+                }
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [toggleInspector]);
+    }, [toggleInspector, toggleExplorer, setPublisherOpen]);
+
+    useEffect(() => {
+        const panel = explorerPanelRef.current;
+        if (!panel) return;
+        if (isExplorerOpen && panel.isCollapsed()) {
+            panel.expand();
+        } else if (!isExplorerOpen && !panel.isCollapsed()) {
+            panel.collapse();
+        }
+    }, [isExplorerOpen]);
 
     useEffect(() => {
         loadConnections();
@@ -132,7 +154,25 @@ function App() {
                     <main className="flex-1 flex flex-col bg-background overflow-hidden relative">
                         {currentView === 'connections' && (
                             <ResizablePanelGroup direction="horizontal" className="flex-1 overflow-hidden">
-                                <ResizablePanel id="sidebar" order={1} defaultSize={24} minSize={18} maxSize={40} collapsible>
+                                <ResizablePanel
+                                    ref={explorerPanelRef}
+                                    id="sidebar"
+                                    order={1}
+                                    defaultSize={24}
+                                    minSize={18}
+                                    maxSize={40}
+                                    collapsible
+                                    onCollapse={() => {
+                                        if (useMqttStore.getState().isExplorerOpen) {
+                                            toggleExplorer();
+                                        }
+                                    }}
+                                    onExpand={() => {
+                                        if (!useMqttStore.getState().isExplorerOpen) {
+                                            toggleExplorer();
+                                        }
+                                    }}
+                                >
                                     <BrokerNavigationSidebar />
                                 </ResizablePanel>
                                 <ResizableHandle withHandle />
@@ -283,19 +323,6 @@ function App() {
                                                                 >
                                                                     <Download className="h-3.5 w-3.5" />
                                                                     <span>Export to JSON</span>
-                                                                </DropdownMenuItem>
-                                                                <DropdownMenuSeparator />
-                                                                <DropdownMenuItem
-                                                                    onClick={() => {
-                                                                        if (activeConnectionId) {
-                                                                            clearMessages(activeConnectionId);
-                                                                            toast.success("Message buffer cleared");
-                                                                        }
-                                                                    }}
-                                                                    className="cursor-pointer gap-2"
-                                                                >
-                                                                    <RotateCcw className="h-3.5 w-3.5" />
-                                                                    <span>Clear Buffer</span>
                                                                 </DropdownMenuItem>
                                                             </DropdownMenuContent>
                                                         </DropdownMenu>

@@ -52,6 +52,13 @@ interface UserProperty {
     value: string;
 }
 
+function expandTokens(raw: string): string {
+    return raw
+        .replace(/\{\{timestamp\}\}/g, () => String(Date.now()))
+        .replace(/\{\{iso\}\}/g, () => new Date().toISOString())
+        .replace(/\{\{uuid\}\}/g, () => crypto.randomUUID());
+}
+
 export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerProps>(({
     className,
     onPublishSuccess,
@@ -69,7 +76,7 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
     } = useMqttStore();
 
     // Drawer collapse state
-    const [isExpanded, setIsExpanded] = useState(true);
+    const [isExpanded, setIsExpanded] = useState(false);
     const shouldFocusRef = useRef(false);
 
     // Sync with global isPublisherOpen: expand the drawer and reset the flag.
@@ -285,6 +292,10 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
             toast.error("No active broker selected");
             return;
         }
+        if (!isLive) {
+            toast.error("Disconnected — connect to publish");
+            return;
+        }
         if (!topic.trim()) {
             toast.error("Please enter a publish topic");
             return;
@@ -292,7 +303,8 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
 
         setIsPublishing(true);
         try {
-            await publish(activeConnectionId, topic.trim(), payload, qos, retain);
+            const expandedPayload = expandTokens(payload);
+            await publish(activeConnectionId, topic.trim(), expandedPayload, qos, retain);
             saveRecentTopic(topic);
             toast.success(`Published to ${topic.trim()}`);
             if (onPublishSuccess) {
@@ -309,7 +321,9 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
             e.preventDefault();
-            handlePublish();
+            if (isLive && activeConnectionId && topic.trim() && !isPublishing) {
+                handlePublish();
+            }
         }
     };
 
@@ -349,8 +363,8 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
 
                     <div className="flex items-center gap-1.5 border-l border-border pl-2.5">
                         {isLive ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium text-emerald-400">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium text-emerald-700 dark:text-emerald-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
                                 <span className="hidden sm:inline truncate max-w-[120px]">{activeConn?.name || 'Live'}</span>
                             </span>
                         ) : activeConnectionId ? (
@@ -376,7 +390,7 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
                         <span className="text-[10px] uppercase font-bold text-muted-foreground/70">Topic:</span>
                         <span className="text-foreground truncate">{topic || '(none)'}</span>
                         <span className="text-[10px] text-muted-foreground/60">• QoS {qos}</span>
-                        {retain && <span className="text-[10px] text-amber-400/80 font-semibold">• Retain</span>}
+                        {retain && <span className="text-[10px] text-amber-700 dark:text-amber-400/80 font-semibold">• Retain</span>}
                     </div>
                 )}
 
@@ -439,16 +453,24 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
                         </>
                     ) : (
                         /* When collapsed, provide quick Publish trigger */
-                        <Button
-                            size="sm"
-                            variant="default"
-                            onClick={handlePublish}
-                            disabled={!activeConnectionId || !topic.trim() || isPublishing}
-                            className="h-6 px-2.5 text-[10px] gap-1 font-semibold"
-                        >
-                            <Send className="w-3 h-3" />
-                            <span>Publish</span>
-                        </Button>
+                        <div className="flex items-center gap-2">
+                            {!isLive && (
+                                <span className="hidden md:inline text-[10px] font-mono text-amber-700 dark:text-amber-400 select-none">
+                                    Disconnected — connect to publish
+                                </span>
+                            )}
+                            <Button
+                                size="sm"
+                                variant="default"
+                                onClick={handlePublish}
+                                disabled={!isLive || !activeConnectionId || !topic.trim() || isPublishing}
+                                title={!isLive ? "Disconnected — connect to publish" : "Publish message"}
+                                className="h-6 px-2.5 text-[10px] gap-1 font-semibold"
+                            >
+                                <Send className="w-3 h-3" />
+                                <span>Publish</span>
+                            </Button>
+                        </div>
                     )}
                 </div>
             </div>
@@ -519,13 +541,13 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
 
                                 {/* JSON Syntax Status Badge */}
                                 {isValidJson === true && (
-                                    <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1">
+                                    <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-mono font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 gap-1">
                                         <CheckCircle2 className="w-2.5 h-2.5" />
                                         Valid JSON
                                     </Badge>
                                 )}
                                 {isValidJson === false && isJsonLike && (
-                                    <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-mono font-medium bg-rose-500/10 text-rose-400 border-rose-500/30 gap-1">
+                                    <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-mono font-medium bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30 gap-1">
                                         <AlertCircle className="w-2.5 h-2.5" />
                                         Invalid JSON
                                     </Badge>
@@ -734,15 +756,22 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
 
                         {/* Right: Primary Publish Button */}
                         <div className="flex items-center gap-2 ml-auto">
-                            <span className="hidden lg:inline text-[10px] font-mono text-muted-foreground/60 select-none">
-                                ⌘ + Enter
-                            </span>
+                            {!isLive ? (
+                                <span className="text-[11px] font-mono text-amber-700 dark:text-amber-400 select-none">
+                                    Disconnected — connect to publish
+                                </span>
+                            ) : (
+                                <span className="hidden lg:inline text-[10px] font-mono text-muted-foreground select-none">
+                                    ⌘ + Enter
+                                </span>
+                            )}
                             <Button
                                 type="button"
                                 size="sm"
                                 variant="default"
                                 onClick={handlePublish}
-                                disabled={!activeConnectionId || !topic.trim() || isPublishing}
+                                disabled={!isLive || !activeConnectionId || !topic.trim() || isPublishing}
+                                title={!isLive ? "Disconnected — connect to publish" : "Publish message (⌘ + Enter)"}
                                 className="h-8 px-4 text-xs font-semibold gap-2 shadow-sm font-sans active:scale-95 transition-all"
                             >
                                 <Send className={cn("w-3.5 h-3.5", isPublishing && "animate-spin")} />
