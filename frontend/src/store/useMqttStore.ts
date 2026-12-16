@@ -7,13 +7,15 @@ const eventUnsubs = new Map<string, () => void>();
 const historySeq: Record<string, number> = {};
 const replaySeq: Record<string, number> = {};
 
-interface Message {
+export interface Message {
   id: string;
   topic: string;
   payload: string;
   qos: number;
   retain: boolean;
   timestamp: string;
+  timestampMs?: number;
+  payloadBytes?: number;
   direction: "incoming" | "outgoing";
   properties?: any;
 }
@@ -85,6 +87,14 @@ interface ConnectionState {
   selectedTopicFilter: string | null;
   setSelectedTopicFilter: (topic: string | null) => void;
 
+  selectedMessageId: string | null;
+  setSelectedMessageId: (id: string | null) => void;
+  isExplorerOpen: boolean;
+  toggleExplorer: () => void;
+  isInspectorOpen: boolean;
+  setInspectorOpen: (open: boolean) => void;
+  toggleInspector: () => void;
+
   searchFilter: string;
   setSearchFilter: (filter: string) => void;
 
@@ -124,6 +134,19 @@ function decodePayload(payload: unknown): string {
   }
 
   return String(payload);
+}
+
+const textEncoder = new TextEncoder();
+
+function normalizeMessage(msg: any): Message {
+  if (typeof msg.timestampMs === "number" && typeof msg.payloadBytes === "number") {
+    return msg;
+  }
+  const payload = decodePayload(msg.payload);
+  const parsedTime = msg.timestamp ? new Date(msg.timestamp).getTime() : NaN;
+  const timestampMs = Number.isFinite(parsedTime) ? parsedTime : Date.now();
+  const payloadBytes = textEncoder.encode(payload).length;
+  return { ...msg, payload, timestampMs, payloadBytes };
 }
 
 function upsertConnection(
@@ -224,12 +247,20 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   selectedTopicFilter: null,
   setSelectedTopicFilter: (topic) => set({ selectedTopicFilter: topic }),
 
+  selectedMessageId: null,
+  setSelectedMessageId: (id) => set({ selectedMessageId: id }),
+  isExplorerOpen: true,
+  toggleExplorer: () => set((state) => ({ isExplorerOpen: !state.isExplorerOpen })),
+  isInspectorOpen: false,
+  setInspectorOpen: (open) => set({ isInspectorOpen: open }),
+  toggleInspector: () => set((state) => ({ isInspectorOpen: !state.isInspectorOpen })),
+
   searchFilter: '',
   setSearchFilter: (filter) => set({ searchFilter: filter }),
 
   setConnections: (connections) => set({ connections }),
   setActiveConnection: (id) => {
-    set({ activeConnectionId: id, selectedTopicFilter: null });
+    set({ activeConnectionId: id, selectedTopicFilter: null, selectedMessageId: null });
     if (id) {
       get().loadHistory(id);
     }
@@ -237,7 +268,7 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   addMessage: (connectionId, message) => set((state) => {
       const currentMsgs = state.messages[connectionId] || [];
       const capacity = state.bufferCapacity || 500;
-      const updatedMsgs = [...currentMsgs, message].slice(-capacity);
+      const updatedMsgs = [...currentMsgs, normalizeMessage(message)].slice(-capacity);
       return {
           messages: {
               ...state.messages,
@@ -248,7 +279,8 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   batchMessages: (connectionId, newMessages) => set((state) => {
       const currentMsgs = state.messages[connectionId] || [];
       const capacity = state.bufferCapacity || 500;
-      const updatedMsgs = [...currentMsgs, ...newMessages].slice(-capacity);
+      const normalized = newMessages.map(normalizeMessage);
+      const updatedMsgs = [...currentMsgs, ...normalized].slice(-capacity);
       return {
           messages: {
               ...state.messages,
@@ -314,10 +346,7 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
         const history = await App.GetMessagesAtTime(connectionId, timestamp, 200);
         if (replaySeq[connectionId] !== seq) return;
         if (history) {
-            const decoded = history.map((m: any) => ({
-                ...m,
-                payload: decodePayload(m.payload)
-            })).reverse();
+            const decoded = history.map((m: any) => normalizeMessage(m)).reverse();
             set((state) => ({
                 replayMessages: { ...state.replayMessages, [connectionId]: decoded }
             }));
@@ -407,10 +436,7 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
 
         if (sub && !sub.enabled) return;
 
-        messageBatch.push({
-            ...msg,
-            payload: decodePayload(msg.payload),
-        });
+        messageBatch.push(normalizeMessage(msg));
       },
     );
 
@@ -565,10 +591,7 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
       if (historySeq[id] !== seq) return;
       if (history) {
         const loaded = history
-          .map((m: any) => ({
-            ...m,
-            payload: decodePayload(m.payload),
-          }))
+          .map((m: any) => normalizeMessage(m))
           .reverse();
         set((state) => {
           const existing = state.messages[id] || [];
