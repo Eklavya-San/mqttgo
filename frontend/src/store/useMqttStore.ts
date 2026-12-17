@@ -104,8 +104,8 @@ interface ConnectionState {
   searchFilter: string;
   setSearchFilter: (filter: string) => void;
 
-  currentView: "connections" | "streams" | "analytics" | "logs" | "global";
-  setView: (view: "connections" | "streams" | "analytics" | "logs" | "global") => void;
+  currentView: "connections" | "streams" | "analytics" | "logs" | "global" | "scripts" | "settings";
+  setView: (view: "connections" | "streams" | "analytics" | "logs" | "global" | "scripts" | "settings") => void;
 }
 
 function decodePayload(payload: unknown): string {
