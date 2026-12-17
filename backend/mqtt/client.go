@@ -53,6 +53,37 @@ func (c *MqttClient) emitMessage(msg *Message) {
 	}
 }
 
+func buildTLSConfig(cfg ConnectionConfig) (*tls.Config, error) {
+	tlsConfig := &tls.Config{
+		ServerName:         cfg.Host,
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: cfg.InsecureSkipVerify,
+		NextProtos:         cfg.ALPNProtocols,
+	}
+	if cfg.CAFile != "" {
+		caCert, err := os.ReadFile(cfg.CAFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read CA file: %w", err)
+		}
+		caCertPool := x509.NewCertPool()
+		if !caCertPool.AppendCertsFromPEM(caCert) {
+			return nil, fmt.Errorf("failed to parse CA certificate PEM")
+		}
+		tlsConfig.RootCAs = caCertPool
+	}
+	if (cfg.CertFile != "") != (cfg.KeyFile != "") {
+		return nil, fmt.Errorf("both client cert and key files must be provided")
+	}
+	if cfg.CertFile != "" && cfg.KeyFile != "" {
+		cert, err := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to load client cert/key: %w", err)
+		}
+		tlsConfig.Certificates = []tls.Certificate{cert}
+	}
+	return tlsConfig, nil
+}
+
 func (c *MqttClient) dial() (net.Conn, error) {
 	if c.Config.Host == "" {
 		return nil, fmt.Errorf("host is required")
@@ -66,34 +97,29 @@ func (c *MqttClient) dial() (net.Conn, error) {
 	case "", "tcp":
 		return net.DialTimeout("tcp", address, 10*time.Second)
 	case "tls":
-		tlsConfig := &tls.Config{
-			ServerName: c.Config.Host,
-			MinVersion: tls.VersionTLS12,
-		}
-		if c.Config.CAFile != "" {
-			caCert, err := os.ReadFile(c.Config.CAFile)
-			if err != nil {
-				return nil, fmt.Errorf("failed to read CA file: %w", err)
-			}
-			caCertPool := x509.NewCertPool()
-			if !caCertPool.AppendCertsFromPEM(caCert) {
-				return nil, fmt.Errorf("failed to parse CA certificate PEM")
-			}
-			tlsConfig.RootCAs = caCertPool
-		}
-		if (c.Config.CertFile != "") != (c.Config.KeyFile != "") {
-			return nil, fmt.Errorf("both client cert and key files must be provided")
-		}
-		if c.Config.CertFile != "" && c.Config.KeyFile != "" {
-			cert, err := tls.LoadX509KeyPair(c.Config.CertFile, c.Config.KeyFile)
-			if err != nil {
-				return nil, fmt.Errorf("failed to load client cert/key: %w", err)
-			}
-			tlsConfig.Certificates = []tls.Certificate{cert}
+		tlsConfig, err := buildTLSConfig(c.Config)
+		if err != nil {
+			return nil, err
 		}
 		return tls.DialWithDialer(&net.Dialer{Timeout: 10 * time.Second}, "tcp", address, tlsConfig)
 	case "ws", "wss":
-		return nil, fmt.Errorf("websocket (%s) protocol not yet fully implemented in dialer", c.Config.Protocol)
+		wsPath := c.Config.WsPath
+		if wsPath == "" {
+			wsPath = "/mqtt"
+		}
+		if wsPath[0] != '/' {
+			wsPath = "/" + wsPath
+		}
+		rawURL := fmt.Sprintf("%s://%s%s", c.Config.Protocol, address, wsPath)
+		var tlsConfig *tls.Config
+		if c.Config.Protocol == "wss" {
+			var err error
+			tlsConfig, err = buildTLSConfig(c.Config)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return dialWebSocket(c.ctx, rawURL, tlsConfig)
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", c.Config.Protocol)
 	}

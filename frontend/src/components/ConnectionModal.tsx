@@ -45,6 +45,7 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
         cleanSession: true,
         version: '5.0',
     });
+    const [alpnInput, setAlpnInput] = useState((initialConfig?.alpnProtocols || []).join(', '));
 
     const isEditing = !!initialConfig;
 
@@ -318,6 +319,30 @@ const ConnectionModal: React.FC<ConnectionModalProps> = ({ onClose, onSave, init
                                         className="text-xs font-mono" 
                                         value={config.keyFile || ''} 
                                         onChange={handleChange} 
+                                    />
+                                </div>
+                            </div>
+                            <div className="space-y-2 pt-2 border-t border-border/50">
+                                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                                    <input
+                                        type="checkbox"
+                                        checked={!!config.insecureSkipVerify}
+                                        onChange={(e) => setConfig(prev => ({ ...prev, insecureSkipVerify: e.target.checked }))}
+                                    />
+                                    Skip TLS certificate verification (InsecureSkipVerify)
+                                </label>
+                                <div>
+                                    <label className="text-xs text-muted-foreground">ALPN Protocols (comma-separated)</label>
+                                    <Input
+                                        value={alpnInput}
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            setAlpnInput(val);
+                                            const list = val.split(',').map(s => s.trim()).filter(Boolean);
+                                            setConfig(prev => ({ ...prev, alpnProtocols: list }));
+                                        }}
+                                        placeholder="mqtt, x-amzn-mqtt-ca"
+                                        className="mt-1 h-8 text-xs font-mono"
                                     />
                                 </div>
                             </div>

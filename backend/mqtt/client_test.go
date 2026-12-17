@@ -1,11 +1,18 @@
 package mqtt
 
 import (
+	"context"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+
+	"github.com/gorilla/websocket"
 )
 
 func TestDialRejectsInvalidCAAndPartialClientCert(t *testing.T) {
@@ -163,5 +170,60 @@ func TestPublishPropsInputToPaho(t *testing.T) {
 	}
 	if len(out.User) != 1 || out.User[0].Key != "env" || out.User[0].Value != "prod" {
 		t.Fatalf("unexpected user properties: %+v", out.User)
+	}
+}
+
+func TestBuildTLSConfigSupportsInsecureAndALPN(t *testing.T) {
+	cfg := ConnectionConfig{
+		Host:               "broker.example.com",
+		Port:               8883,
+		Protocol:           "tls",
+		InsecureSkipVerify: true,
+		ALPNProtocols:      []string{"mqtt", "x-amzn-mqtt-ca"},
+	}
+
+	tlsCfg, err := buildTLSConfig(cfg)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !tlsCfg.InsecureSkipVerify {
+		t.Fatalf("expected InsecureSkipVerify=true")
+	}
+	if len(tlsCfg.NextProtos) != 2 || tlsCfg.NextProtos[0] != "mqtt" {
+		t.Fatalf("unexpected NextProtos: %+v", tlsCfg.NextProtos)
+	}
+}
+
+func TestDialWebSocketRoundTrip(t *testing.T) {
+	upgrader := websocket.Upgrader{Subprotocols: []string{"mqtt"}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		mt, msg, err := conn.ReadMessage()
+		if err == nil {
+			_ = conn.WriteMessage(mt, msg)
+		}
+	}))
+	defer srv.Close()
+
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/mqtt"
+	nc, err := dialWebSocket(context.Background(), wsURL, nil)
+	if err != nil {
+		t.Fatalf("dialWebSocket failed: %v", err)
+	}
+	defer nc.Close()
+
+	if _, err := nc.Write([]byte("ping")); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	buf := make([]byte, 4)
+	if _, err := io.ReadFull(nc, buf); err != nil {
+		t.Fatalf("read failed: %v", err)
+	}
+	if string(buf) != "ping" {
+		t.Fatalf("expected ping, got %q", string(buf))
 	}
 }

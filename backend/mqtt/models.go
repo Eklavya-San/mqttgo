@@ -29,10 +29,12 @@ type ConnectionConfig struct {
 	Username     string    `json:"username"`
 	Password     string    `json:"password"`
 	Version      string    `json:"version"` // 3.1.1 or 5.0
-	CAFile       string    `json:"caFile,omitempty"`
-	CertFile     string    `json:"certFile,omitempty"`
-	KeyFile      string    `json:"keyFile,omitempty"`
-	WsPath       string    `json:"wsPath,omitempty"` // for ws/wss
+	CAFile             string         `json:"caFile,omitempty"`
+	CertFile           string         `json:"certFile,omitempty"`
+	KeyFile            string         `json:"keyFile,omitempty"`
+	InsecureSkipVerify bool           `json:"insecureSkipVerify,omitempty"`
+	ALPNProtocols      []string       `json:"alpnProtocols,omitempty"`
+	WsPath             string         `json:"wsPath,omitempty"` // for ws/wss
 	LastWill     *LastWill `json:"lastWill,omitempty"`
 	Subscriptions []Subscription `json:"subscriptions"`
 }
