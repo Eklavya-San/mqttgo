@@ -8,6 +8,7 @@ import (
 	"mqttgo/backend/connection"
 	"mqttgo/backend/mqtt"
 	"mqttgo/backend/storage"
+	"mqttgo/backend/updater"
 	"os"
 	goRuntime "runtime"
 	"strings"
@@ -243,4 +244,13 @@ func (a *App) StartBenchmark(id string, topic string, count int, frequency int) 
 		return nil, fmt.Errorf("client not found")
 	}
 	return client.RunBenchmark(topic, count, frequency)
+}
+
+// CheckForUpdates checks GitHub Releases for a newer mqttgo version.
+func (a *App) CheckForUpdates() (updater.UpdateInfo, error) {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return updater.CheckLatest(ctx, updater.DefaultReleaseURL, AppVersion)
 }
