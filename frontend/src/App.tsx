@@ -38,6 +38,7 @@ import {
     Plus,
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
+import { EventsOn } from '../wailsjs/runtime/runtime';
 
 function App() {
     const loadConnections = useMqttStore(s => s.loadConnections);
@@ -118,6 +119,24 @@ function App() {
             Backend.GetAppVersion().then(setAppVersion);
         });
     }, []);
+
+    useEffect(() => {
+        const unsubs = [
+            EventsOn('menu:toggle-explorer', () => toggleExplorer()),
+            EventsOn('menu:toggle-inspector', () => toggleInspector()),
+            EventsOn('menu:toggle-publisher', () => togglePublisher()),
+            EventsOn('menu:new-connection', () => setIsAddBrokerModalOpen(true)),
+            EventsOn('menu:export-messages', () => {
+                if (activeConnectionId) {
+                    exportMessages(activeConnectionId, 'json');
+                }
+            }),
+            EventsOn('menu:check-updates', () => {
+                toast.info('Checking for updates...');
+            }),
+        ];
+        return () => unsubs.forEach(unsub => unsub());
+    }, [activeConnectionId, exportMessages, toggleExplorer, toggleInspector, togglePublisher]);
 
     const activeConn = connections.find(c => c.id === activeConnectionId);
     const status = activeConnectionId ? statuses[activeConnectionId] : undefined;
