@@ -281,3 +281,32 @@ func (s *DBStorage) Close() error {
 
 	return s.db.Close()
 }
+
+// NewDBStorageAtPathForTest opens a DBStorage at an explicit path for cross-package tests.
+func NewDBStorageAtPathForTest(dbPath string) (*DBStorage, error) {
+	return newDBStorageAtPath(dbPath)
+}
+
+// StreamMessages iterates over all messages for a connection in bounded batches without a row cap.
+func (s *DBStorage) StreamMessages(connID string, batchSize int, fn func([]mqtt.Message) error) error {
+	if batchSize <= 0 {
+		batchSize = 500
+	}
+	offset := 0
+	for {
+		batch, err := s.GetMessages(connID, batchSize, offset)
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			return nil
+		}
+		if err := fn(batch); err != nil {
+			return err
+		}
+		if len(batch) < batchSize {
+			return nil
+		}
+		offset += len(batch)
+	}
+}
