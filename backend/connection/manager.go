@@ -11,17 +11,19 @@ import (
 )
 
 type Manager struct {
-	ctx        context.Context
-	clients    map[string]*mqtt.MqttClient
-	connecting map[string]struct{}
-	db         *storage.DBStorage
-	mu         sync.RWMutex
+	ctx         context.Context
+	clients     map[string]*mqtt.MqttClient
+	connecting  map[string]struct{}
+	simulations map[string]context.CancelFunc
+	db          *storage.DBStorage
+	mu          sync.RWMutex
 }
 
 func NewManager() *Manager {
 	return &Manager{
-		clients:    make(map[string]*mqtt.MqttClient),
-		connecting: make(map[string]struct{}),
+		clients:     make(map[string]*mqtt.MqttClient),
+		connecting:  make(map[string]struct{}),
+		simulations: make(map[string]context.CancelFunc),
 	}
 }
 
@@ -96,6 +98,11 @@ func (m *Manager) Connect(config mqtt.ConnectionConfig) error {
 
 func (m *Manager) DisconnectAll() {
 	m.mu.Lock()
+	cancels := make([]context.CancelFunc, 0, len(m.simulations))
+	for id, cancel := range m.simulations {
+		cancels = append(cancels, cancel)
+		delete(m.simulations, id)
+	}
 	clients := make([]*mqtt.MqttClient, 0, len(m.clients))
 	for id, c := range m.clients {
 		clients = append(clients, c)
@@ -103,6 +110,9 @@ func (m *Manager) DisconnectAll() {
 	}
 	m.mu.Unlock()
 
+	for _, cancel := range cancels {
+		cancel()
+	}
 	for _, c := range clients {
 		_ = c.Disconnect()
 	}
@@ -110,12 +120,19 @@ func (m *Manager) DisconnectAll() {
 
 func (m *Manager) Disconnect(id string) error {
 	m.mu.Lock()
+	cancel, hasSim := m.simulations[id]
+	if hasSim {
+		delete(m.simulations, id)
+	}
 	client, ok := m.clients[id]
 	if ok {
 		delete(m.clients, id)
 	}
 	m.mu.Unlock()
 
+	if hasSim {
+		cancel()
+	}
 	if ok {
 		return client.Disconnect()
 	}
@@ -163,4 +180,53 @@ func (m *Manager) GetClient(id string) (*mqtt.MqttClient, bool) {
 	defer m.mu.RUnlock()
 	client, ok := m.clients[id]
 	return client, ok
+}
+
+func (m *Manager) StartSimulation(id string, config mqtt.SimulatorConfig) error {
+	m.mu.Lock()
+	client, ok := m.clients[id]
+	if !ok {
+		m.mu.Unlock()
+		return fmt.Errorf("client not found")
+	}
+	if prevCancel, running := m.simulations[id]; running {
+		prevCancel()
+		delete(m.simulations, id)
+	}
+	baseCtx := m.ctx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	simCtx, cancel := context.WithCancel(baseCtx)
+	m.simulations[id] = cancel
+	m.mu.Unlock()
+
+	go func() {
+		defer func() {
+			cancel()
+			m.mu.Lock()
+			delete(m.simulations, id)
+			m.mu.Unlock()
+		}()
+		if err := client.StartSimulation(config, simCtx); err != nil {
+			m.emit(fmt.Sprintf("mqtt:simulation:error:%s", id), err.Error())
+		}
+	}()
+
+	return nil
+}
+
+func (m *Manager) StopSimulation(id string) error {
+	m.mu.Lock()
+	cancel, ok := m.simulations[id]
+	if ok {
+		delete(m.simulations, id)
+	}
+	m.mu.Unlock()
+
+	if !ok {
+		return fmt.Errorf("simulation not running")
+	}
+	cancel()
+	return nil
 }

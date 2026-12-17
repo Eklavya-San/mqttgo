@@ -255,3 +255,13 @@ func (a *App) StartBenchmark(id string, topic string, count int, frequency int) 
 	}
 	return client.RunBenchmark(topic, count, frequency)
 }
+
+// StartSimulation starts a background template-based message simulation for a connected client.
+func (a *App) StartSimulation(id string, config mqtt.SimulatorConfig) error {
+	return a.manager.StartSimulation(id, config)
+}
+
+// StopSimulation stops an active message simulation for a client.
+func (a *App) StopSimulation(id string) error {
+	return a.manager.StopSimulation(id)
+}
