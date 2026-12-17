@@ -57,22 +57,7 @@ func newDBStorageAtPath(dbPath string) (*DBStorage, error) {
 		return nil, err
 	}
 
-	query := `
-	CREATE TABLE IF NOT EXISTS messages (
-		id TEXT PRIMARY KEY,
-		connection_id TEXT,
-		topic TEXT,
-		payload BLOB,
-		qos INTEGER,
-		retain INTEGER,
-		timestamp DATETIME,
-		direction TEXT
-	);
-	CREATE INDEX IF NOT EXISTS idx_conn_id ON messages(connection_id);
-	CREATE INDEX IF NOT EXISTS idx_timestamp ON messages(timestamp);
-	CREATE INDEX IF NOT EXISTS idx_conn_timestamp ON messages(connection_id, timestamp DESC);
-	`
-	if _, err := db.Exec(query); err != nil {
+	if err := runMigrations(db); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -82,6 +67,106 @@ func newDBStorageAtPath(dbPath string) (*DBStorage, error) {
 		return nil, err
 	}
 	return &DBStorage{db: db}, nil
+}
+
+type sqliteMigration struct {
+	version int
+	name    string
+	sql     string
+}
+
+var sqliteMigrations = []sqliteMigration{
+	{
+		version: 1,
+		name:    "init_messages",
+		sql: `
+		CREATE TABLE IF NOT EXISTS messages (
+			id TEXT PRIMARY KEY,
+			connection_id TEXT,
+			topic TEXT,
+			payload BLOB,
+			qos INTEGER,
+			retain INTEGER,
+			timestamp DATETIME,
+			direction TEXT
+		);
+		CREATE INDEX IF NOT EXISTS idx_conn_id ON messages(connection_id);
+		CREATE INDEX IF NOT EXISTS idx_timestamp ON messages(timestamp);
+		CREATE INDEX IF NOT EXISTS idx_conn_timestamp ON messages(connection_id, timestamp DESC);
+		`,
+	},
+	{
+		version: 2,
+		name:    "add_collections_wills_scripts_settings_topics",
+		sql: `
+		CREATE TABLE IF NOT EXISTS collections (
+			id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			parent_id TEXT NOT NULL DEFAULT '',
+			order_index INTEGER NOT NULL DEFAULT 0,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
+		CREATE TABLE IF NOT EXISTS saved_wills (
+			id TEXT PRIMARY KEY,
+			connection_id TEXT NOT NULL DEFAULT '',
+			topic TEXT NOT NULL,
+			payload TEXT NOT NULL DEFAULT '',
+			qos INTEGER NOT NULL DEFAULT 0,
+			retain INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE TABLE IF NOT EXISTS scripts (
+			id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			type TEXT NOT NULL DEFAULT 'javascript',
+			code TEXT NOT NULL DEFAULT '',
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
+		CREATE TABLE IF NOT EXISTS settings (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL DEFAULT ''
+		);
+		CREATE TABLE IF NOT EXISTS topic_nodes (
+			id TEXT PRIMARY KEY,
+			connection_id TEXT NOT NULL,
+			topic TEXT NOT NULL,
+			parent_id TEXT NOT NULL DEFAULT '',
+			message_count INTEGER NOT NULL DEFAULT 0,
+			last_updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
+		CREATE INDEX IF NOT EXISTS idx_topic_nodes_conn ON topic_nodes(connection_id);
+		`,
+	},
+}
+
+func runMigrations(db *sql.DB) error {
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)`); err != nil {
+		return err
+	}
+	for _, m := range sqliteMigrations {
+		var count int
+		if err := db.QueryRow(`SELECT COUNT(1) FROM schema_migrations WHERE version = ?`, m.version).Scan(&count); err != nil {
+			return err
+		}
+		if count > 0 {
+			continue
+		}
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(m.sql); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("migration %d (%s) failed: %w", m.version, m.name, err)
+		}
+		if _, err := tx.Exec(`INSERT INTO schema_migrations (version, name) VALUES (?, ?)`, m.version, m.name); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *DBStorage) SaveMessage(connID string, msg *mqtt.Message) error {
