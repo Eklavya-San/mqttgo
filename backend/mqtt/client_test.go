@@ -112,3 +112,56 @@ func TestConcurrentDisconnectConnectPublish(t *testing.T) {
 	wg.Wait()
 	_ = c.Disconnect()
 }
+
+func TestBuildConnectPacketIncludesLastWill(t *testing.T) {
+	cfg := ConnectionConfig{
+		ClientID:     "mqttgo-test",
+		KeepAlive:    60,
+		CleanSession: true,
+		Username:     "user",
+		Password:     "pass",
+		LastWill: &LastWill{
+			Topic:   "devices/1/status",
+			Payload: "offline",
+			QoS:     1,
+			Retain:  true,
+		},
+	}
+
+	pkt := buildConnectPacket(cfg)
+	if pkt.WillMessage == nil {
+		t.Fatalf("expected WillMessage to be populated")
+	}
+	if pkt.WillMessage.Topic != "devices/1/status" || string(pkt.WillMessage.Payload) != "offline" {
+		t.Fatalf("unexpected will message: %+v", pkt.WillMessage)
+	}
+	if pkt.WillMessage.QoS != 1 || !pkt.WillMessage.Retain {
+		t.Fatalf("unexpected will QoS/Retain: qos=%d retain=%v", pkt.WillMessage.QoS, pkt.WillMessage.Retain)
+	}
+}
+
+func TestPublishPropsInputToPaho(t *testing.T) {
+	in := &PublishPropsInput{
+		ContentType:     "application/json",
+		ResponseTopic:   "reply/topic",
+		CorrelationData: "corr-123",
+		UserProperties: []UserPropertyKV{
+			{Key: "env", Value: "prod"},
+			{Key: "", Value: "ignored"},
+		},
+	}
+
+	out := in.ToPaho()
+	if out == nil {
+		t.Fatalf("expected non-nil paho.PublishProperties")
+	}
+	if out.ContentType != "application/json" || out.ResponseTopic != "reply/topic" {
+		t.Fatalf("unexpected properties: %+v", out)
+	}
+	if string(out.CorrelationData) != "corr-123" {
+		t.Fatalf("unexpected correlation data: %q", string(out.CorrelationData))
+	}
+	if len(out.User) != 1 || out.User[0].Key != "env" || out.User[0].Value != "prod" {
+		t.Fatalf("unexpected user properties: %+v", out.User)
+	}
+}

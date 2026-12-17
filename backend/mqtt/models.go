@@ -61,3 +61,37 @@ type Message struct {
 	Direction  string            `json:"direction"` // incoming or outgoing
 	Properties *paho.PublishProperties `json:"properties,omitempty"`
 }
+
+type UserPropertyKV struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+type PublishPropsInput struct {
+	ContentType     string           `json:"contentType,omitempty"`
+	ResponseTopic   string           `json:"responseTopic,omitempty"`
+	CorrelationData string           `json:"correlationData,omitempty"`
+	UserProperties  []UserPropertyKV `json:"userProperties,omitempty"`
+}
+
+func (p *PublishPropsInput) ToPaho() *paho.PublishProperties {
+	if p == nil {
+		return nil
+	}
+	props := &paho.PublishProperties{
+		ContentType:   p.ContentType,
+		ResponseTopic: p.ResponseTopic,
+	}
+	if p.CorrelationData != "" {
+		props.CorrelationData = []byte(p.CorrelationData)
+	}
+	for _, kv := range p.UserProperties {
+		if kv.Key != "" {
+			props.User = append(props.User, paho.UserProperty{Key: kv.Key, Value: kv.Value})
+		}
+	}
+	if props.ContentType == "" && props.ResponseTopic == "" && len(props.CorrelationData) == 0 && len(props.User) == 0 {
+		return nil
+	}
+	return props
+}

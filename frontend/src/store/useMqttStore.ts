@@ -76,6 +76,7 @@ interface ConnectionState {
     payload: string,
     qos: number,
     retain: boolean,
+    props?: mqtt.PublishPropsInput,
   ) => Promise<void>;
 
   loadHistory: (id: string) => Promise<void>;
@@ -603,8 +604,9 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
     payload: string,
     qos: number,
     retain: boolean,
+    props?: mqtt.PublishPropsInput,
   ) => {
-    await App.Publish(id, topic, payload, qos, retain);
+    await App.Publish(id, topic, payload, qos, retain, props as any);
   },
 
   loadHistory: async (id: string) => {

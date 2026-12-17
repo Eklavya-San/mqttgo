@@ -99,8 +99,8 @@ func (a *App) Disconnect(id string) error {
 }
 
 // Publish sends a message
-func (a *App) Publish(id string, topic string, payload string, qos byte, retain bool) error {
-	return a.manager.Publish(id, topic, []byte(payload), qos, retain)
+func (a *App) Publish(id string, topic string, payload string, qos byte, retain bool, props *mqtt.PublishPropsInput) error {
+	return a.manager.Publish(id, topic, []byte(payload), qos, retain, props)
 }
 
 // Subscribe to a topic

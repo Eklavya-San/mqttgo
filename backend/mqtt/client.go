@@ -99,6 +99,25 @@ func (c *MqttClient) dial() (net.Conn, error) {
 	}
 }
 
+func buildConnectPacket(cfg ConnectionConfig) *paho.Connect {
+	pkt := &paho.Connect{
+		KeepAlive:  cfg.KeepAlive,
+		ClientID:   cfg.ClientID,
+		CleanStart: cfg.CleanSession,
+		Username:   cfg.Username,
+		Password:   []byte(cfg.Password),
+	}
+	if cfg.LastWill != nil && cfg.LastWill.Topic != "" {
+		pkt.WillMessage = &paho.WillMessage{
+			Topic:   cfg.LastWill.Topic,
+			Payload: []byte(cfg.LastWill.Payload),
+			QoS:     cfg.LastWill.QoS,
+			Retain:  cfg.LastWill.Retain,
+		}
+	}
+	return pkt
+}
+
 func (c *MqttClient) Connect() error {
 	c.mu.Lock()
 	if c.cancel != nil {
@@ -155,13 +174,7 @@ func (c *MqttClient) Connect() error {
 		},
 	})
 
-	ca, err := client.Connect(ctx, &paho.Connect{
-		KeepAlive:  c.Config.KeepAlive,
-		ClientID:   c.Config.ClientID,
-		CleanStart: c.Config.CleanSession,
-		Username:   c.Config.Username,
-		Password:   []byte(c.Config.Password),
-	})
+	ca, err := client.Connect(ctx, buildConnectPacket(c.Config))
 
 	fail := func(errStr string, err error) error {
 		c.mu.Lock()
