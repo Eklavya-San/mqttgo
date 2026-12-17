@@ -227,3 +227,19 @@ func TestDialWebSocketRoundTrip(t *testing.T) {
 		t.Fatalf("expected ping, got %q", string(buf))
 	}
 }
+
+func TestScramAutherClientFirstAndAlgorithms(t *testing.T) {
+	for _, alg := range []string{"SCRAM-SHA-1", "SCRAM-SHA-256", "SCRAM-SHA-512"} {
+		a, err := newScramAuther("alice", "secret", alg)
+		if err != nil {
+			t.Fatalf("newScramAuther(%s) failed: %v", alg, err)
+		}
+		first := a.ClientFirstBytes()
+		if !strings.HasPrefix(string(first), "n,,n=alice,r=") {
+			t.Fatalf("unexpected client-first for %s: %q", alg, string(first))
+		}
+	}
+	if _, err := newScramAuther("alice", "secret", "SCRAM-MD5"); err == nil {
+		t.Fatalf("expected error for unsupported SCRAM algorithm")
+	}
+}

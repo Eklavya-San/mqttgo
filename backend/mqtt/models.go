@@ -26,9 +26,10 @@ type ConnectionConfig struct {
 	ClientID     string    `json:"clientId"`
 	KeepAlive    uint16    `json:"keepAlive"`
 	CleanSession bool      `json:"cleanSession"`
-	Username     string    `json:"username"`
-	Password     string    `json:"password"`
-	Version      string    `json:"version"` // 3.1.1 or 5.0
+	Username           string         `json:"username"`
+	Password           string         `json:"password"`
+	AuthMethod         string         `json:"authMethod,omitempty"`
+	Version            string         `json:"version"` // 3.1.1 or 5.0
 	CAFile             string         `json:"caFile,omitempty"`
 	CertFile           string         `json:"certFile,omitempty"`
 	KeyFile            string         `json:"keyFile,omitempty"`

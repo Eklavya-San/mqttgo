@@ -9,18 +9,20 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/eclipse/paho.golang/packets"
-
 	"github.com/eclipse/paho.golang/paho"
+	mqttv3 "github.com/eclipse/paho.mqtt.golang"
 )
 
 type MqttClient struct {
 	Config    ConnectionConfig
 	Status    ConnectionStatus
 	Client    *paho.Client
+	v3Client  mqttv3.Client
 	conn      net.Conn
 	mu        sync.RWMutex
 	onMessage func(*Message)
@@ -145,6 +147,21 @@ func buildConnectPacket(cfg ConnectionConfig) *paho.Connect {
 }
 
 func (c *MqttClient) Connect() error {
+	if c.Config.Version == "3.1.1" {
+		c.mu.Lock()
+		c.Status = StatusConnecting
+		c.mu.Unlock()
+		c.emitStatus(StatusConnecting, "")
+		if err := connectV3(c); err != nil {
+			c.mu.Lock()
+			c.Status = StatusError
+			c.mu.Unlock()
+			c.emitStatus(StatusError, err.Error())
+			return err
+		}
+		return nil
+	}
+
 	c.mu.Lock()
 	if c.cancel != nil {
 		c.cancel()
@@ -164,8 +181,29 @@ func (c *MqttClient) Connect() error {
 		return err
 	}
 
+	var auther paho.Auther
+	pkt := buildConnectPacket(c.Config)
+	if strings.HasPrefix(c.Config.AuthMethod, "SCRAM-") {
+		scram, err := newScramAuther(c.Config.Username, c.Config.Password, c.Config.AuthMethod)
+		if err != nil {
+			c.mu.Lock()
+			_ = conn.Close()
+			c.Status = StatusError
+			c.mu.Unlock()
+			c.emitStatus(StatusError, err.Error())
+			return err
+		}
+		auther = scram
+		if pkt.Properties == nil {
+			pkt.Properties = &paho.ConnectProperties{}
+		}
+		pkt.Properties.AuthMethod = c.Config.AuthMethod
+		pkt.Properties.AuthData = scram.ClientFirstBytes()
+	}
+
 	client := paho.NewClient(paho.ClientConfig{
-		Conn: packets.NewThreadSafeConn(conn),
+		Conn:        packets.NewThreadSafeConn(conn),
+		AuthHandler: auther,
 		Router: paho.NewSingleHandlerRouter(func(m *paho.Publish) {
 			msg := &Message{
 				Topic:      m.Topic,
@@ -200,7 +238,7 @@ func (c *MqttClient) Connect() error {
 		},
 	})
 
-	ca, err := client.Connect(ctx, buildConnectPacket(c.Config))
+	ca, err := client.Connect(ctx, pkt)
 
 	fail := func(errStr string, err error) error {
 		c.mu.Lock()
@@ -243,6 +281,9 @@ func (c *MqttClient) Connect() error {
 }
 
 func (c *MqttClient) Disconnect() error {
+	if c.Config.Version == "3.1.1" {
+		return disconnectV3(c)
+	}
 	c.mu.Lock()
 	client := c.Client
 	conn := c.conn
@@ -268,6 +309,9 @@ func (c *MqttClient) Disconnect() error {
 }
 
 func (c *MqttClient) Publish(topic string, payload []byte, qos byte, retain bool, props *paho.PublishProperties) error {
+	if c.Config.Version == "3.1.1" {
+		return publishV3(c, topic, payload, qos, retain)
+	}
 	c.mu.RLock()
 	status := c.Status
 	client := c.Client
@@ -306,6 +350,9 @@ func (c *MqttClient) Publish(topic string, payload []byte, qos byte, retain bool
 }
 
 func (c *MqttClient) Subscribe(topic string, qos byte) error {
+	if c.Config.Version == "3.1.1" {
+		return subscribeV3(c, topic, qos)
+	}
 	c.mu.RLock()
 	status := c.Status
 	client := c.Client
@@ -329,6 +376,9 @@ func (c *MqttClient) Subscribe(topic string, qos byte) error {
 }
 
 func (c *MqttClient) Unsubscribe(topic string) error {
+	if c.Config.Version == "3.1.1" {
+		return unsubscribeV3(c, topic)
+	}
 	c.mu.RLock()
 	status := c.Status
 	client := c.Client
