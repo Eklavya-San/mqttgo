@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/csv"
-	"encoding/json"
 	"fmt"
 	"mqttgo/backend/connection"
 	"mqttgo/backend/mqtt"
@@ -142,33 +140,24 @@ func sanitizeCSVCell(s string) string {
 	return s
 }
 
-// ExportMessages saves messages to a file
+// ExportMessages streams all messages for a connection to a user-selected file.
 func (a *App) ExportMessages(id string, format string) error {
-	if format != "json" && format != "csv" {
+	switch format {
+	case "json", "yaml", "xml", "csv":
+	default:
 		return fmt.Errorf("unsupported export format: %s", format)
 	}
 	if a.db == nil {
 		return fmt.Errorf("database not initialized")
 	}
 
-	msgs, err := a.db.GetMessages(id, 10000, 0) // Limit to 10k for export
-	if err != nil {
-		return err
-	}
-
-	title := "Export MQTT Messages"
-	if format == "csv" {
-		title = "Export to CSV"
-	}
-
 	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           title,
+		Title:           "Export MQTT Messages (" + strings.ToUpper(format) + ")",
 		DefaultFilename: fmt.Sprintf("mqtt_export_%s.%s", id, format),
 		Filters: []runtime.FileFilter{
 			{DisplayName: strings.ToUpper(format) + " Files", Pattern: "*." + format},
 		},
 	})
-
 	if err != nil || path == "" {
 		return err
 	}
@@ -179,38 +168,60 @@ func (a *App) ExportMessages(id string, format string) error {
 	}
 	defer f.Close()
 
-	if format == "json" {
-		encoder := json.NewEncoder(f)
-		encoder.SetIndent("", "  ")
-		return encoder.Encode(msgs)
+	return streamExportMessages(a.db, id, format, f)
+}
+
+// ImportConnections imports connections and collections from a JSON file and returns the imported connection count.
+func (a *App) ImportConnections() (int, error) {
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Import MQTT Connections",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "JSON Files", Pattern: "*.json"},
+		},
+	})
+	if err != nil || path == "" {
+		return 0, err
 	}
 
-	if format == "csv" {
-		writer := csv.NewWriter(f)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0, err
+	}
 
-		// Header
-		if err := writer.Write([]string{"ID", "Topic", "Payload", "QoS", "Retain", "Timestamp", "Direction"}); err != nil {
-			return err
-		}
+	importedConns, importedCols, err := parseImportPayload(raw)
+	if err != nil {
+		return 0, err
+	}
 
-		for _, m := range msgs {
-			if err := writer.Write([]string{
-				m.ID,
-				sanitizeCSVCell(m.Topic),
-				sanitizeCSVCell(string(m.Payload)),
-				fmt.Sprintf("%d", m.QoS),
-				fmt.Sprintf("%v", m.Retain),
-				m.Timestamp.Format(time.RFC3339),
-				m.Direction,
-			}); err != nil {
-				return err
+	if a.db != nil {
+		for _, col := range importedCols {
+			if err := a.db.SaveCollection(col); err != nil {
+				return 0, err
 			}
 		}
-		writer.Flush()
-		return writer.Error()
 	}
 
-	return nil
+	existing, err := a.storage.LoadConnections()
+	if err != nil {
+		return 0, err
+	}
+	byID := make(map[string]struct{}, len(existing))
+	for _, c := range existing {
+		byID[c.ID] = struct{}{}
+	}
+	for _, c := range importedConns {
+		if c.ID == "" {
+			c.ID = fmt.Sprintf("import-%d", time.Now().UnixNano())
+		} else if _, exists := byID[c.ID]; exists {
+			c.ID = fmt.Sprintf("%s-%d", c.ID, time.Now().UnixNano())
+		}
+		byID[c.ID] = struct{}{}
+		existing = append(existing, c)
+	}
+	if err := a.storage.SaveConnections(existing); err != nil {
+		return 0, err
+	}
+	return len(importedConns), nil
 }
 
 // GetConnectionTimeRange returns the start and end timestamps for messages from a specific broker
@@ -253,4 +264,14 @@ func (a *App) CheckForUpdates() (updater.UpdateInfo, error) {
 		ctx = context.Background()
 	}
 	return updater.CheckLatest(ctx, updater.DefaultReleaseURL, AppVersion)
+}
+
+// StartSimulation starts a background template-based message simulation for a connected client.
+func (a *App) StartSimulation(id string, config mqtt.SimulatorConfig) error {
+	return a.manager.StartSimulation(id, config)
+}
+
+// StopSimulation stops an active message simulation for a client.
+func (a *App) StopSimulation(id string) error {
+	return a.manager.StopSimulation(id)
 }

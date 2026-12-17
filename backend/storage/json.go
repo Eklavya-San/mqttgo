@@ -13,6 +13,7 @@ import (
 type Storage struct {
 	mu       sync.RWMutex
 	filePath string
+	secrets  SecretStore
 }
 
 func NewStorage() *Storage {
@@ -33,18 +34,48 @@ func NewStorage() *Storage {
 
 	return &Storage{
 		filePath: filepath.Join(appDir, "connections.json"),
+		secrets:  NewDefaultSecretStore(appDir),
+	}
+}
+
+// NewStorageWithSecrets creates a Storage bound to an explicit file path and SecretStore.
+func NewStorageWithSecrets(filePath string, secrets SecretStore) *Storage {
+	return &Storage{
+		filePath: filePath,
+		secrets:  secrets,
 	}
 }
 
 func (s *Storage) SaveConnections(connections []mqtt.ConnectionConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.saveConnectionsLocked(connections)
+}
 
+func (s *Storage) saveConnectionsLocked(connections []mqtt.ConnectionConfig) error {
 	if s.filePath == "" {
 		return os.ErrInvalid
 	}
 
-	data, err := json.MarshalIndent(connections, "", "  ")
+	sanitized := make([]mqtt.ConnectionConfig, len(connections))
+	copy(sanitized, connections)
+	if s.secrets != nil {
+		for i := range sanitized {
+			if sanitized[i].ID == "" {
+				continue
+			}
+			if sanitized[i].Password != "" {
+				if err := s.secrets.Set(sanitized[i].ID, sanitized[i].Password); err != nil {
+					return err
+				}
+				sanitized[i].Password = ""
+			} else {
+				_ = s.secrets.Delete(sanitized[i].ID)
+			}
+		}
+	}
+
+	data, err := json.MarshalIndent(sanitized, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -83,8 +114,8 @@ func (s *Storage) SaveConnections(connections []mqtt.ConnectionConfig) error {
 }
 
 func (s *Storage) LoadConnections() ([]mqtt.ConnectionConfig, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	if s.filePath == "" {
 		return []mqtt.ConnectionConfig{}, os.ErrInvalid
@@ -103,6 +134,32 @@ func (s *Storage) LoadConnections() ([]mqtt.ConnectionConfig, error) {
 	err = json.Unmarshal(data, &connections)
 	if err != nil {
 		return nil, err
+	}
+
+	if s.secrets != nil {
+		migrated := false
+		for i := range connections {
+			if connections[i].ID == "" {
+				continue
+			}
+			if connections[i].Password != "" {
+				if err := s.secrets.Set(connections[i].ID, connections[i].Password); err != nil {
+					return nil, err
+				}
+				migrated = true
+				continue
+			}
+			pw, err := s.secrets.Get(connections[i].ID)
+			if err != nil {
+				return nil, err
+			}
+			connections[i].Password = pw
+		}
+		if migrated {
+			if err := s.saveConnectionsLocked(connections); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	return connections, nil
