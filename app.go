@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -243,4 +244,32 @@ func (a *App) StartBenchmark(id string, topic string, count int, frequency int) 
 		return nil, fmt.Errorf("client not found")
 	}
 	return client.RunBenchmark(topic, count, frequency)
+}
+
+func (a *App) DecodePayload(b64 string, format string, gunzip bool) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		raw = []byte(b64)
+	}
+	return mqtt.DecodePayload(raw, format, gunzip)
+}
+
+func (a *App) DecodeAvroPayload(b64 string, schemaJSON string) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		raw = []byte(b64)
+	}
+	return mqtt.DecodeAvroPayload(raw, schemaJSON)
+}
+
+func (a *App) DecodeProtobufPayload(b64 string, descriptorSetB64 string, messageName string) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		raw = []byte(b64)
+	}
+	return mqtt.DecodeProtobufPayload(raw, descriptorSetB64, messageName)
+}
+
+func (a *App) ExecuteScript(script string, payload string, msgType string, direction string) (string, error) {
+	return mqtt.ExecuteTransformScript(script, payload, msgType, direction)
 }
