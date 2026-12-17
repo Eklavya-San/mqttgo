@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { mqtt } from "../../wailsjs/go/models";
 import * as App from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
+import type { Locale } from "../i18n";
 
 const eventUnsubs = new Map<string, () => void>();
 const historySeq: Record<string, number> = {};
@@ -40,6 +41,9 @@ interface ConnectionState {
 
   theme: ThemeMode;
   setTheme: (theme: ThemeMode) => void;
+
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
 
   isPublisherOpen: boolean;
   setPublisherOpen: (open: boolean) => void;
@@ -248,6 +252,14 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   setTheme: (theme: ThemeMode) => {
     applyTheme(theme);
     set({ theme });
+  },
+
+  locale: (typeof localStorage !== 'undefined' && (localStorage.getItem('mqttgo-locale') as Locale)) || 'en',
+  setLocale: (locale: Locale) => {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('mqttgo-locale', locale);
+    }
+    set({ locale });
   },
 
   isPublisherOpen: false,
