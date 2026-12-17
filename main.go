@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"embed"
+	appmenu "mqttgo/backend/menu"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -20,6 +22,7 @@ func main() {
 		Title:  "mqttgo",
 		Width:  1024,
 		Height: 768,
+		Menu:   appmenu.BuildAppMenu(func() context.Context { return app.ctx }),
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
