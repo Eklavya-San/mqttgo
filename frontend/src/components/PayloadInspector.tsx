@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { DecodePayload } from '../../wailsjs/go/main/App';
 import {
     X,
     Copy,
@@ -291,6 +292,23 @@ export const PayloadInspector: React.FC = () => {
     const [copiedTopic, setCopiedTopic] = useState(false);
     const [copiedPayload, setCopiedPayload] = useState(false);
     const [pinnedBaseline, setPinnedBaseline] = useState<StreamItem | null>(null);
+    const [codecFormat, setCodecFormat] = useState<'auto' | 'cbor' | 'msgpack'>('auto');
+    const [gunzipEnabled, setGunzipEnabled] = useState(false);
+    const [decodedText, setDecodedText] = useState<string | null>(null);
+
+    const handleDecodeCodec = async (rawPayload: string, fmt: 'auto' | 'cbor' | 'msgpack', gz: boolean) => {
+        if (fmt === 'auto' && !gz) {
+            setDecodedText(null);
+            return;
+        }
+        try {
+            const b64 = btoa(unescape(encodeURIComponent(rawPayload)));
+            const out = await DecodePayload(b64, fmt === 'auto' ? 'plaintext' : fmt, gz);
+            setDecodedText(out);
+        } catch (err: any) {
+            toast.error(`Decode failed: ${err?.message || err}`);
+        }
+    };
 
     const parsedFilter = useMemo(() => parseFilterQuery(searchFilter), [searchFilter]);
 
@@ -740,6 +758,40 @@ export const PayloadInspector: React.FC = () => {
                     </TabsList>
 
                     <div className="flex items-center gap-1">
+                        {message && (
+                            <>
+                                <select
+                                    aria-label="Codec format"
+                                    value={codecFormat}
+                                    onChange={(e) => {
+                                        const nextFmt = e.target.value as 'auto' | 'cbor' | 'msgpack';
+                                        setCodecFormat(nextFmt);
+                                        handleDecodeCodec(message.payload, nextFmt, gunzipEnabled);
+                                    }}
+                                    className="h-6 text-[10px] font-mono bg-background border border-border rounded px-1"
+                                >
+                                    <option value="auto">Auto</option>
+                                    <option value="cbor">CBOR</option>
+                                    <option value="msgpack">MsgPack</option>
+                                </select>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        const nextGz = !gunzipEnabled;
+                                        setGunzipEnabled(nextGz);
+                                        handleDecodeCodec(message.payload, codecFormat, nextGz);
+                                    }}
+                                    className={cn(
+                                        'h-6 px-2 text-[10px] font-mono border-border cursor-pointer',
+                                        gunzipEnabled && 'bg-primary/10 text-primary border-primary/30'
+                                    )}
+                                    title="Toggle Gzip decompression"
+                                >
+                                    Gzip
+                                </Button>
+                            </>
+                        )}
                         {activeTab === 'raw' && (
                             <Button
                                 variant="outline"
@@ -784,6 +836,11 @@ export const PayloadInspector: React.FC = () => {
 
                 {/* Pretty Tab */}
                 <TabsContent value="pretty" className="flex-1 flex flex-col m-0 p-2.5 overflow-hidden data-[state=inactive]:hidden">
+                    {decodedText !== null && (
+                        <div className="mb-2 p-2 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono whitespace-pre-wrap break-all max-h-40 overflow-auto shrink-0">
+                            {decodedText}
+                        </div>
+                    )}
                     {!isValidJson && (
                         <div className="mb-2 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[11px] flex items-center gap-1.5 shrink-0 select-none">
                             <Info className="w-3.5 h-3.5 shrink-0" />

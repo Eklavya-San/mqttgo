@@ -80,6 +80,7 @@ interface ConnectionState {
     payload: string,
     qos: number,
     retain: boolean,
+    props?: mqtt.PublishPropsInput,
   ) => Promise<void>;
 
   loadHistory: (id: string) => Promise<void>;
@@ -107,8 +108,8 @@ interface ConnectionState {
   searchFilter: string;
   setSearchFilter: (filter: string) => void;
 
-  currentView: "connections" | "streams" | "analytics" | "logs" | "global";
-  setView: (view: "connections" | "streams" | "analytics" | "logs" | "global") => void;
+  currentView: "connections" | "streams" | "analytics" | "logs" | "global" | "scripts" | "settings";
+  setView: (view: "connections" | "streams" | "analytics" | "logs" | "global" | "scripts" | "settings") => void;
 }
 
 function decodePayload(payload: unknown): string {
@@ -615,8 +616,9 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
     payload: string,
     qos: number,
     retain: boolean,
+    props?: mqtt.PublishPropsInput,
   ) => {
-    await App.Publish(id, topic, payload, qos, retain);
+    await App.Publish(id, topic, payload, qos, retain, props as any);
   },
 
   loadHistory: async (id: string) => {

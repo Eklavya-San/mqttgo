@@ -139,7 +139,7 @@ func (m *Manager) Disconnect(id string) error {
 	return fmt.Errorf("client not found")
 }
 
-func (m *Manager) Publish(id string, topic string, payload []byte, qos byte, retain bool) error {
+func (m *Manager) Publish(id string, topic string, payload []byte, qos byte, retain bool, props *mqtt.PublishPropsInput) error {
 	m.mu.RLock()
 	client, ok := m.clients[id]
 	m.mu.RUnlock()
@@ -148,7 +148,7 @@ func (m *Manager) Publish(id string, topic string, payload []byte, qos byte, ret
 		return fmt.Errorf("client not found")
 	}
 
-	return client.Publish(topic, payload, qos, retain, nil)
+	return client.Publish(topic, payload, qos, retain, props.ToPaho())
 }
 
 func (m *Manager) Subscribe(id string, topic string, qos byte) error {

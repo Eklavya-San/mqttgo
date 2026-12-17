@@ -26,13 +26,16 @@ type ConnectionConfig struct {
 	ClientID     string    `json:"clientId"`
 	KeepAlive    uint16    `json:"keepAlive"`
 	CleanSession bool      `json:"cleanSession"`
-	Username     string    `json:"username"`
-	Password     string    `json:"password"`
-	Version      string    `json:"version"` // 3.1.1 or 5.0
-	CAFile       string    `json:"caFile,omitempty"`
-	CertFile     string    `json:"certFile,omitempty"`
-	KeyFile      string    `json:"keyFile,omitempty"`
-	WsPath       string    `json:"wsPath,omitempty"` // for ws/wss
+	Username           string         `json:"username"`
+	Password           string         `json:"password"`
+	AuthMethod         string         `json:"authMethod,omitempty"`
+	Version            string         `json:"version"` // 3.1.1 or 5.0
+	CAFile             string         `json:"caFile,omitempty"`
+	CertFile           string         `json:"certFile,omitempty"`
+	KeyFile            string         `json:"keyFile,omitempty"`
+	InsecureSkipVerify bool           `json:"insecureSkipVerify,omitempty"`
+	ALPNProtocols      []string       `json:"alpnProtocols,omitempty"`
+	WsPath             string         `json:"wsPath,omitempty"` // for ws/wss
 	LastWill     *LastWill `json:"lastWill,omitempty"`
 	Subscriptions []Subscription `json:"subscriptions"`
 }
@@ -60,4 +63,38 @@ type Message struct {
 	Timestamp  time.Time         `json:"timestamp"`
 	Direction  string            `json:"direction"` // incoming or outgoing
 	Properties *paho.PublishProperties `json:"properties,omitempty"`
+}
+
+type UserPropertyKV struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+type PublishPropsInput struct {
+	ContentType     string           `json:"contentType,omitempty"`
+	ResponseTopic   string           `json:"responseTopic,omitempty"`
+	CorrelationData string           `json:"correlationData,omitempty"`
+	UserProperties  []UserPropertyKV `json:"userProperties,omitempty"`
+}
+
+func (p *PublishPropsInput) ToPaho() *paho.PublishProperties {
+	if p == nil {
+		return nil
+	}
+	props := &paho.PublishProperties{
+		ContentType:   p.ContentType,
+		ResponseTopic: p.ResponseTopic,
+	}
+	if p.CorrelationData != "" {
+		props.CorrelationData = []byte(p.CorrelationData)
+	}
+	for _, kv := range p.UserProperties {
+		if kv.Key != "" {
+			props.User = append(props.User, paho.UserProperty{Key: kv.Key, Value: kv.Value})
+		}
+	}
+	if props.ContentType == "" && props.ResponseTopic == "" && len(props.CorrelationData) == 0 && len(props.User) == 0 {
+		return nil
+	}
+	return props
 }

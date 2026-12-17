@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"mqttgo/backend/connection"
 	"mqttgo/backend/mqtt"
@@ -98,8 +99,8 @@ func (a *App) Disconnect(id string) error {
 }
 
 // Publish sends a message
-func (a *App) Publish(id string, topic string, payload string, qos byte, retain bool) error {
-	return a.manager.Publish(id, topic, []byte(payload), qos, retain)
+func (a *App) Publish(id string, topic string, payload string, qos byte, retain bool, props *mqtt.PublishPropsInput) error {
+	return a.manager.Publish(id, topic, []byte(payload), qos, retain, props)
 }
 
 // Subscribe to a topic
@@ -274,4 +275,32 @@ func (a *App) StartSimulation(id string, config mqtt.SimulatorConfig) error {
 // StopSimulation stops an active message simulation for a client.
 func (a *App) StopSimulation(id string) error {
 	return a.manager.StopSimulation(id)
+}
+
+func (a *App) DecodePayload(b64 string, format string, gunzip bool) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		raw = []byte(b64)
+	}
+	return mqtt.DecodePayload(raw, format, gunzip)
+}
+
+func (a *App) DecodeAvroPayload(b64 string, schemaJSON string) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		raw = []byte(b64)
+	}
+	return mqtt.DecodeAvroPayload(raw, schemaJSON)
+}
+
+func (a *App) DecodeProtobufPayload(b64 string, descriptorSetB64 string, messageName string) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		raw = []byte(b64)
+	}
+	return mqtt.DecodeProtobufPayload(raw, descriptorSetB64, messageName)
+}
+
+func (a *App) ExecuteScript(script string, payload string, msgType string, direction string) (string, error) {
+	return mqtt.ExecuteTransformScript(script, payload, msgType, direction)
 }

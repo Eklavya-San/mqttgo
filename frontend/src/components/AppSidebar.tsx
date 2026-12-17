@@ -1,5 +1,5 @@
 import React from 'react';
-import { Server, Globe, Sun, Moon, Laptop, CircleDot, Command as CommandIcon } from 'lucide-react';
+import { Server, Globe, Sun, Moon, Laptop, CircleDot, Command as CommandIcon, BarChart3, ScrollText, Code2, Settings } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import appIcon from '../assets/images/app_icon.png';
 import {
@@ -84,6 +84,94 @@ export const AppSidebar: React.FC = () => {
                         </TooltipTrigger>
                         <TooltipContent side="right">
                             Global Stream
+                        </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setView('analytics')}
+                                className={cn(
+                                    "w-8 h-8 rounded-md transition-colors",
+                                    currentView === 'analytics'
+                                        ? "bg-accent text-accent-foreground font-semibold shadow-xs"
+                                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                                )}
+                                aria-label="Traffic Monitor"
+                            >
+                                <BarChart3 className="w-4 h-4" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">
+                            Traffic Monitor
+                        </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setView('scripts')}
+                                className={cn(
+                                    "w-8 h-8 rounded-md transition-colors",
+                                    currentView === 'scripts'
+                                        ? "bg-accent text-accent-foreground font-semibold shadow-xs"
+                                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                                )}
+                                aria-label="Scripts"
+                            >
+                                <Code2 className="w-4 h-4" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">
+                            Scripts
+                        </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setView('logs')}
+                                className={cn(
+                                    "w-8 h-8 rounded-md transition-colors",
+                                    currentView === 'logs'
+                                        ? "bg-accent text-accent-foreground font-semibold shadow-xs"
+                                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                                )}
+                                aria-label="Logs"
+                            >
+                                <ScrollText className="w-4 h-4" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">
+                            Logs
+                        </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setView('settings')}
+                                className={cn(
+                                    "w-8 h-8 rounded-md transition-colors",
+                                    currentView === 'settings'
+                                        ? "bg-accent text-accent-foreground font-semibold shadow-xs"
+                                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                                )}
+                                aria-label="Settings"
+                            >
+                                <Settings className="w-4 h-4" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">
+                            Settings
                         </TooltipContent>
                     </Tooltip>
                 </nav>

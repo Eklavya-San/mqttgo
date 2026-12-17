@@ -9,18 +9,20 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/eclipse/paho.golang/packets"
-
 	"github.com/eclipse/paho.golang/paho"
+	mqttv3 "github.com/eclipse/paho.mqtt.golang"
 )
 
 type MqttClient struct {
 	Config    ConnectionConfig
 	Status    ConnectionStatus
 	Client    *paho.Client
+	v3Client  mqttv3.Client
 	conn      net.Conn
 	mu        sync.RWMutex
 	onMessage func(*Message)
@@ -53,6 +55,37 @@ func (c *MqttClient) emitMessage(msg *Message) {
 	}
 }
 
+func buildTLSConfig(cfg ConnectionConfig) (*tls.Config, error) {
+	tlsConfig := &tls.Config{
+		ServerName:         cfg.Host,
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: cfg.InsecureSkipVerify,
+		NextProtos:         cfg.ALPNProtocols,
+	}
+	if cfg.CAFile != "" {
+		caCert, err := os.ReadFile(cfg.CAFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read CA file: %w", err)
+		}
+		caCertPool := x509.NewCertPool()
+		if !caCertPool.AppendCertsFromPEM(caCert) {
+			return nil, fmt.Errorf("failed to parse CA certificate PEM")
+		}
+		tlsConfig.RootCAs = caCertPool
+	}
+	if (cfg.CertFile != "") != (cfg.KeyFile != "") {
+		return nil, fmt.Errorf("both client cert and key files must be provided")
+	}
+	if cfg.CertFile != "" && cfg.KeyFile != "" {
+		cert, err := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to load client cert/key: %w", err)
+		}
+		tlsConfig.Certificates = []tls.Certificate{cert}
+	}
+	return tlsConfig, nil
+}
+
 func (c *MqttClient) dial() (net.Conn, error) {
 	if c.Config.Host == "" {
 		return nil, fmt.Errorf("host is required")
@@ -66,40 +99,69 @@ func (c *MqttClient) dial() (net.Conn, error) {
 	case "", "tcp":
 		return net.DialTimeout("tcp", address, 10*time.Second)
 	case "tls":
-		tlsConfig := &tls.Config{
-			ServerName: c.Config.Host,
-			MinVersion: tls.VersionTLS12,
-		}
-		if c.Config.CAFile != "" {
-			caCert, err := os.ReadFile(c.Config.CAFile)
-			if err != nil {
-				return nil, fmt.Errorf("failed to read CA file: %w", err)
-			}
-			caCertPool := x509.NewCertPool()
-			if !caCertPool.AppendCertsFromPEM(caCert) {
-				return nil, fmt.Errorf("failed to parse CA certificate PEM")
-			}
-			tlsConfig.RootCAs = caCertPool
-		}
-		if (c.Config.CertFile != "") != (c.Config.KeyFile != "") {
-			return nil, fmt.Errorf("both client cert and key files must be provided")
-		}
-		if c.Config.CertFile != "" && c.Config.KeyFile != "" {
-			cert, err := tls.LoadX509KeyPair(c.Config.CertFile, c.Config.KeyFile)
-			if err != nil {
-				return nil, fmt.Errorf("failed to load client cert/key: %w", err)
-			}
-			tlsConfig.Certificates = []tls.Certificate{cert}
+		tlsConfig, err := buildTLSConfig(c.Config)
+		if err != nil {
+			return nil, err
 		}
 		return tls.DialWithDialer(&net.Dialer{Timeout: 10 * time.Second}, "tcp", address, tlsConfig)
 	case "ws", "wss":
-		return nil, fmt.Errorf("websocket (%s) protocol not yet fully implemented in dialer", c.Config.Protocol)
+		wsPath := c.Config.WsPath
+		if wsPath == "" {
+			wsPath = "/mqtt"
+		}
+		if wsPath[0] != '/' {
+			wsPath = "/" + wsPath
+		}
+		rawURL := fmt.Sprintf("%s://%s%s", c.Config.Protocol, address, wsPath)
+		var tlsConfig *tls.Config
+		if c.Config.Protocol == "wss" {
+			var err error
+			tlsConfig, err = buildTLSConfig(c.Config)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return dialWebSocket(c.ctx, rawURL, tlsConfig)
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", c.Config.Protocol)
 	}
 }
 
+func buildConnectPacket(cfg ConnectionConfig) *paho.Connect {
+	pkt := &paho.Connect{
+		KeepAlive:  cfg.KeepAlive,
+		ClientID:   cfg.ClientID,
+		CleanStart: cfg.CleanSession,
+		Username:   cfg.Username,
+		Password:   []byte(cfg.Password),
+	}
+	if cfg.LastWill != nil && cfg.LastWill.Topic != "" {
+		pkt.WillMessage = &paho.WillMessage{
+			Topic:   cfg.LastWill.Topic,
+			Payload: []byte(cfg.LastWill.Payload),
+			QoS:     cfg.LastWill.QoS,
+			Retain:  cfg.LastWill.Retain,
+		}
+	}
+	return pkt
+}
+
 func (c *MqttClient) Connect() error {
+	if c.Config.Version == "3.1.1" {
+		c.mu.Lock()
+		c.Status = StatusConnecting
+		c.mu.Unlock()
+		c.emitStatus(StatusConnecting, "")
+		if err := connectV3(c); err != nil {
+			c.mu.Lock()
+			c.Status = StatusError
+			c.mu.Unlock()
+			c.emitStatus(StatusError, err.Error())
+			return err
+		}
+		return nil
+	}
+
 	c.mu.Lock()
 	if c.cancel != nil {
 		c.cancel()
@@ -119,8 +181,29 @@ func (c *MqttClient) Connect() error {
 		return err
 	}
 
+	var auther paho.Auther
+	pkt := buildConnectPacket(c.Config)
+	if strings.HasPrefix(c.Config.AuthMethod, "SCRAM-") {
+		scram, err := newScramAuther(c.Config.Username, c.Config.Password, c.Config.AuthMethod)
+		if err != nil {
+			c.mu.Lock()
+			_ = conn.Close()
+			c.Status = StatusError
+			c.mu.Unlock()
+			c.emitStatus(StatusError, err.Error())
+			return err
+		}
+		auther = scram
+		if pkt.Properties == nil {
+			pkt.Properties = &paho.ConnectProperties{}
+		}
+		pkt.Properties.AuthMethod = c.Config.AuthMethod
+		pkt.Properties.AuthData = scram.ClientFirstBytes()
+	}
+
 	client := paho.NewClient(paho.ClientConfig{
-		Conn: packets.NewThreadSafeConn(conn),
+		Conn:        packets.NewThreadSafeConn(conn),
+		AuthHandler: auther,
 		Router: paho.NewSingleHandlerRouter(func(m *paho.Publish) {
 			msg := &Message{
 				Topic:      m.Topic,
@@ -155,13 +238,7 @@ func (c *MqttClient) Connect() error {
 		},
 	})
 
-	ca, err := client.Connect(ctx, &paho.Connect{
-		KeepAlive:  c.Config.KeepAlive,
-		ClientID:   c.Config.ClientID,
-		CleanStart: c.Config.CleanSession,
-		Username:   c.Config.Username,
-		Password:   []byte(c.Config.Password),
-	})
+	ca, err := client.Connect(ctx, pkt)
 
 	fail := func(errStr string, err error) error {
 		c.mu.Lock()
@@ -204,6 +281,9 @@ func (c *MqttClient) Connect() error {
 }
 
 func (c *MqttClient) Disconnect() error {
+	if c.Config.Version == "3.1.1" {
+		return disconnectV3(c)
+	}
 	c.mu.Lock()
 	client := c.Client
 	conn := c.conn
@@ -229,6 +309,9 @@ func (c *MqttClient) Disconnect() error {
 }
 
 func (c *MqttClient) Publish(topic string, payload []byte, qos byte, retain bool, props *paho.PublishProperties) error {
+	if c.Config.Version == "3.1.1" {
+		return publishV3(c, topic, payload, qos, retain)
+	}
 	c.mu.RLock()
 	status := c.Status
 	client := c.Client
@@ -267,6 +350,9 @@ func (c *MqttClient) Publish(topic string, payload []byte, qos byte, retain bool
 }
 
 func (c *MqttClient) Subscribe(topic string, qos byte) error {
+	if c.Config.Version == "3.1.1" {
+		return subscribeV3(c, topic, qos)
+	}
 	c.mu.RLock()
 	status := c.Status
 	client := c.Client
@@ -290,6 +376,9 @@ func (c *MqttClient) Subscribe(topic string, qos byte) error {
 }
 
 func (c *MqttClient) Unsubscribe(topic string) error {
+	if c.Config.Version == "3.1.1" {
+		return unsubscribeV3(c, topic)
+	}
 	c.mu.RLock()
 	status := c.Status
 	client := c.Client

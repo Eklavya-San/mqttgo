@@ -101,6 +101,7 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
     const [showV5Props, setShowV5Props] = useState(false);
     const [contentType, setContentType] = useState('application/json');
     const [responseTopic, setResponseTopic] = useState('');
+    const [correlationData, setCorrelationData] = useState('');
     const [userProperties, setUserProperties] = useState<UserProperty[]>([]);
 
     // Topic history state
@@ -306,7 +307,15 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
         setIsPublishing(true);
         try {
             const expandedPayload = expandTokens(payload);
-            await publish(activeConnectionId, topic.trim(), expandedPayload, qos, retain);
+            const v5Props = {
+                contentType: contentType.trim() || undefined,
+                responseTopic: responseTopic.trim() || undefined,
+                correlationData: correlationData.trim() || undefined,
+                userProperties: userProperties
+                    .filter(p => p.key.trim() !== '')
+                    .map(p => ({ key: p.key.trim(), value: p.value })),
+            };
+            await publish(activeConnectionId, topic.trim(), expandedPayload, qos, retain, v5Props as any);
             saveRecentTopic(topic);
             toast.success(`Published to ${topic.trim()}`);
             if (onPublishSuccess) {
@@ -650,6 +659,15 @@ export const PublisherDrawer = forwardRef<PublisherDrawerRef, PublisherDrawerPro
                                         placeholder="e.g. response/client-123"
                                         value={responseTopic}
                                         onChange={(e) => setResponseTopic(e.target.value)}
+                                    />
+                                </div>
+                                <div className="space-y-1 sm:col-span-2">
+                                    <label className="text-[10px] text-muted-foreground">Correlation Data</label>
+                                    <Input
+                                        className="h-6 text-xs font-mono"
+                                        placeholder="e.g. corr-123"
+                                        value={correlationData}
+                                        onChange={(e) => setCorrelationData(e.target.value)}
                                     />
                                 </div>
                             </div>

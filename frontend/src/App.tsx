@@ -11,6 +11,10 @@ import PayloadInspector from './components/PayloadInspector';
 import CommandMenu from './components/CommandMenu';
 import ConnectionModal from './components/ConnectionModal';
 import StatusBar from './components/StatusBar';
+import AnalyticsView from './components/AnalyticsView';
+import LogsView from './components/LogsView';
+import SettingsView from './components/SettingsView';
+import ScriptsView from './components/ScriptsView';
 import appIcon from './assets/images/app_icon.png';
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
@@ -401,6 +405,11 @@ function App() {
                                 )}
                             </ResizablePanelGroup>
                         )}
+
+                        {currentView === 'analytics' && <AnalyticsView />}
+                        {currentView === 'logs' && <LogsView />}
+                        {currentView === 'scripts' && <ScriptsView />}
+                        {currentView === 'settings' && <SettingsView />}
 
                         {!isDesktop && (
                             <Sheet open={isInspectorOpen} onOpenChange={setInspectorOpen}>
