@@ -9,5 +9,12 @@
   "author": {
     "name": "Eklavya-MachineWise",
     "email": "eklavya.g@wathare.com"
+  },
+  "info": {
+    "companyName": "Eklavya-MachineWise",
+    "productName": "mqttgo",
+    "productVersion": "1.1.0",
+    "copyright": "Copyright (c) 2026 Eklavya-MachineWise",
+    "comments": "Lightweight MQTT 5.0 desktop client"
   }
 }
