@@ -42,6 +42,12 @@ interface ConnectionState {
   theme: ThemeMode;
   setTheme: (theme: ThemeMode) => void;
 
+  textSize: number;
+  setTextSize: (size: number) => void;
+
+  viewZoom: number;
+  setViewZoom: (zoom: number) => void;
+
   locale: Locale;
   setLocale: (locale: Locale) => void;
 
@@ -220,6 +226,45 @@ function applyTheme(theme: ThemeMode) {
 const initialTheme: ThemeMode = (typeof localStorage !== 'undefined' && (localStorage.getItem('mqttgo-theme') as ThemeMode)) || 'dark';
 applyTheme(initialTheme);
 
+function clampNumber(val: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(val)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(val)));
+}
+
+function applyTextSize(size: number) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.style.fontSize = `${size}px`;
+  }
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('mqttgo-text-size', String(size));
+  }
+}
+
+function applyViewZoom(zoom: number) {
+  if (typeof document !== 'undefined') {
+    (document.documentElement.style as CSSStyleDeclaration & { zoom?: string }).zoom = `${zoom}%`;
+  }
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('mqttgo-view-zoom', String(zoom));
+  }
+}
+
+const initialTextSize = clampNumber(
+  typeof localStorage !== 'undefined' ? Number(localStorage.getItem('mqttgo-text-size')) || 16 : 16,
+  12,
+  22,
+  16
+);
+applyTextSize(initialTextSize);
+
+const initialViewZoom = clampNumber(
+  typeof localStorage !== 'undefined' ? Number(localStorage.getItem('mqttgo-view-zoom')) || 100 : 100,
+  75,
+  150,
+  100
+);
+applyViewZoom(initialViewZoom);
+
 // Attach media query listener for system theme
 if (typeof window !== 'undefined' && window.matchMedia) {
   try {
@@ -253,6 +298,20 @@ export const useMqttStore = create<ConnectionState>((set, get) => ({
   setTheme: (theme: ThemeMode) => {
     applyTheme(theme);
     set({ theme });
+  },
+
+  textSize: initialTextSize,
+  setTextSize: (size: number) => {
+    const clamped = clampNumber(size, 12, 22, 16);
+    applyTextSize(clamped);
+    set({ textSize: clamped });
+  },
+
+  viewZoom: initialViewZoom,
+  setViewZoom: (zoom: number) => {
+    const clamped = clampNumber(zoom, 75, 150, 100);
+    applyViewZoom(clamped);
+    set({ viewZoom: clamped });
   },
 
   locale: (typeof localStorage !== 'undefined' && (localStorage.getItem('mqttgo-locale') as Locale)) || 'en',
