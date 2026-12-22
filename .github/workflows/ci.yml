@@ -10,13 +10,17 @@ permissions:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    # wails v2 cgo needs libwebkit2gtk-4.0-dev, absent from 26.04/24.04;
+    # ubuntu-22.04 matches release.yml.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          # go.mod says go 1.26.0, but fxamacker/cbor v2.10.0 fails the codec
+          # test under go1.26 (map[interface{}]interface{}); suite passes on 1.27.
+          go-version: '1.27.x'
 
       - uses: actions/setup-node@v7
         with:
