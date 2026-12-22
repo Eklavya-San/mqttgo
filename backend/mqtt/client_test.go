@@ -43,6 +43,25 @@ func TestDialRejectsInvalidCAAndPartialClientCert(t *testing.T) {
 	}
 }
 
+func TestBuildConnectPacketAuthFlags(t *testing.T) {
+	pkt := buildConnectPacket(ConnectionConfig{
+		ClientID: "c1",
+		Username: "alice",
+		Password: "secret",
+	})
+	if !pkt.UsernameFlag || !pkt.PasswordFlag {
+		t.Fatalf("expected UsernameFlag=true and PasswordFlag=true, got %v/%v", pkt.UsernameFlag, pkt.PasswordFlag)
+	}
+
+	pktPassOnly := buildConnectPacket(ConnectionConfig{
+		ClientID: "c2",
+		Password: "token",
+	})
+	if pktPassOnly.UsernameFlag || !pktPassOnly.PasswordFlag {
+		t.Fatalf("expected UsernameFlag=false and PasswordFlag=true, got %v/%v", pktPassOnly.UsernameFlag, pktPassOnly.PasswordFlag)
+	}
+}
+
 func TestDialRejectsUnknownProtocol(t *testing.T) {
 	c := NewMqttClient(ConnectionConfig{
 		Host:     "127.0.0.1",

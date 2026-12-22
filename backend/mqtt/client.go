@@ -129,11 +129,13 @@ func (c *MqttClient) dial() (net.Conn, error) {
 
 func buildConnectPacket(cfg ConnectionConfig) *paho.Connect {
 	pkt := &paho.Connect{
-		KeepAlive:  cfg.KeepAlive,
-		ClientID:   cfg.ClientID,
-		CleanStart: cfg.CleanSession,
-		Username:   cfg.Username,
-		Password:   []byte(cfg.Password),
+		KeepAlive:    cfg.KeepAlive,
+		ClientID:     cfg.ClientID,
+		CleanStart:   cfg.CleanSession,
+		UsernameFlag: cfg.Username != "",
+		Username:     cfg.Username,
+		PasswordFlag: cfg.Password != "",
+		Password:     []byte(cfg.Password),
 	}
 	if cfg.LastWill != nil && cfg.LastWill.Topic != "" {
 		pkt.WillMessage = &paho.WillMessage{
