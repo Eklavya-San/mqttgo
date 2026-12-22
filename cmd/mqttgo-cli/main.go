@@ -66,12 +66,13 @@ func main() {
 			fmt.Printf("[%s] %s: %s\n", msg.Timestamp.Format(time.RFC3339), msg.Topic, string(msg.Payload))
 		},
 		func(status mqtt.ConnectionStatus, errStr string) {
-			if status == mqtt.StatusConnected {
+			switch status {
+			case mqtt.StatusConnected:
 				select {
 				case connected <- nil:
 				default:
 				}
-			} else if status == mqtt.StatusError {
+			case mqtt.StatusError:
 				select {
 				case connected <- fmt.Errorf("%s", errStr):
 				default:

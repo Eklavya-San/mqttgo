@@ -206,7 +206,7 @@ func (c *MqttClient) Connect() error {
 	client := paho.NewClient(paho.ClientConfig{
 		Conn:        packets.NewThreadSafeConn(conn),
 		AuthHandler: auther,
-		Router: paho.NewSingleHandlerRouter(func(m *paho.Publish) {
+		Router: paho.NewSingleHandlerRouter(func(m *paho.Publish) { //nolint:staticcheck // intentional compat shim
 			msg := &Message{
 				Topic:      m.Topic,
 				Payload:    m.Payload,

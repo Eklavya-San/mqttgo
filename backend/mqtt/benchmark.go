@@ -46,7 +46,6 @@ func (c *MqttClient) RunBenchmark(topic string, count int, frequency int) (*Benc
 		select {
 		case sem <- struct{}{}:
 		case <-ctx.Done():
-			break
 		}
 		if ctx.Err() != nil {
 			break
