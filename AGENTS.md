@@ -9,8 +9,10 @@ Wails v2 desktop app: Go backend (`main.go`, `app.go`, `backend/`) bound to a Re
 - **Frontend only (typecheck + build):** from `frontend/`, `npm run build` runs `tsc && vite build`. Use this to catch TS errors quickly without launching Wails.
 - **Frontend dev server only:** `npm run dev` in `frontend/` (rarely needed; `wails dev` is the normal loop).
 - **Go vet/build without UI:** `go vet ./...` and `go build ./...` from the repo root.
+- **Go tests:** `go test ./...` from the repo root.
+- **Lint:** `golangci-lint run ./...` from the repo root (config: `.golangci.yml`; CI pins golangci-lint `v2.16.0`).
 
-There is **no test suite**, no linter config, and no CI workflow in this repo. Do not assume `npm test` or `go test` do anything meaningful.
+The Go test suite passes across 8 packages (`go test ./...`), lint config lives at `.golangci.yml`, and `.github/workflows/ci.yml` runs frontend build + vet + test + build + lint on every push to `main` and every pull request. The frontend has **no test script** — do not assume `npm test` does anything meaningful.
 
 ## Architecture
 
@@ -23,7 +25,7 @@ There is **no test suite**, no linter config, and no CI workflow in this repo. D
 ## Conventions / gotchas
 
 - **Go module path is `mqttgo`** (no domain prefix). Internal imports look like `mqttgo/backend/mqtt` — not a URL.
-- **Go version:** `go.mod` requires `go 1.25.0` (README says 1.24; trust `go.mod`).
+- **Go version:** `go.mod` requires `go 1.26.0` (trust `go.mod`; the README's badge and prerequisites still say 1.25).
 - **SQLite uses the pure-Go driver** `modernc.org/sqlite` (no CGO). Do not switch to `mattn/go-sqlite3` without a reason — the CGO-free build is deliberate.
 - **Connection configs** are stored as JSON by `backend/storage/json.go`; **message history** is stored in SQLite. These are two separate stores — don't conflate them.
 - **Single source of truth for version:** `AppVersion` const in `app.go`. Bump it there; the README is not authoritative.
