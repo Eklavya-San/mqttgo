@@ -35,7 +35,7 @@
   - `func NewStorageWithSecrets(filePath string, secrets SecretStore) *Storage` in `backend/storage/json.go`
 - Consumes: `mqtt.ConnectionConfig` (`ID`, `Password`) from `backend/mqtt/models.go`
 
-- [ ] **Step 1: Write failing tests for `EncryptedFileSecretStore` and credential migration**
+- [x] **Step 1: Write failing tests for `EncryptedFileSecretStore` and credential migration**
 
 Create `backend/storage/secrets_test.go`:
 
@@ -164,12 +164,12 @@ func TestStorageStripsAndMigratesPasswords(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test ./backend/storage -run "TestEncryptedFileSecretStoreRoundTrip|TestStorageStripsAndMigratesPasswords" -v`
 Expected: FAIL with compile error (`undefined: NewEncryptedFileSecretStore`, `undefined: NewStorageWithSecrets`).
 
-- [ ] **Step 3: Implement `backend/storage/secrets.go`**
+- [x] **Step 3: Implement `backend/storage/secrets.go`**
 
 Create `backend/storage/secrets.go`:
 
@@ -449,7 +449,7 @@ func (s *EncryptedFileSecretStore) writeMapLocked(entries map[string]string) err
 }
 ```
 
-- [ ] **Step 4: Wire `SecretStore` into `backend/storage/json.go`**
+- [x] **Step 4: Wire `SecretStore` into `backend/storage/json.go`**
 
 Modify `backend/storage/json.go:13-109`:
 
@@ -610,12 +610,12 @@ func (s *Storage) LoadConnections() ([]mqtt.ConnectionConfig, error) {
 }
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `go test ./backend/storage -v`
 Expected: PASS (`TestDBStorageEmptyAndRoundTrip`, `TestStorageAtomicWritePermissions`, `TestEncryptedFileSecretStoreRoundTrip`, `TestStorageStripsAndMigratesPasswords`).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add backend/storage/secrets.go backend/storage/secrets_test.go backend/storage/json.go
@@ -642,7 +642,7 @@ git commit -m "feat(storage): add CGO-free SecretStore with plaintext password m
     - `UpsertTopicNode(n TopicNode) error`, `GetTopicNodes(connID string) ([]TopicNode, error)`, `ClearTopicNodes(connID string) error`
 - Consumes: `DBStorage.db` and `DBStorage.mu` in `backend/storage/sqlite.go`
 
-- [ ] **Step 1: Write failing tests for schema migrations and entity CRUD**
+- [x] **Step 1: Write failing tests for schema migrations and entity CRUD**
 
 Create `backend/storage/entities_test.go`:
 
@@ -737,12 +737,12 @@ func TestSQLiteMigrationsAndEntityCRUD(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test ./backend/storage -run TestSQLiteMigrationsAndEntityCRUD -v`
 Expected: FAIL with compile error (`undefined: Collection`, `undefined: SavedWill`, etc.).
 
-- [ ] **Step 3: Add versioned migrations in `backend/storage/sqlite.go` and entity CRUD in `backend/storage/entities.go`**
+- [x] **Step 3: Add versioned migrations in `backend/storage/sqlite.go` and entity CRUD in `backend/storage/entities.go`**
 
 Modify `backend/storage/sqlite.go:59-85` to run versioned migrations via `runMigrations(db)`:
 
@@ -1114,12 +1114,12 @@ func (s *DBStorage) ClearTopicNodes(connID string) error {
 }
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `go test ./backend/storage -v`
 Expected: PASS across all tests in `backend/storage`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/storage/sqlite.go backend/storage/entities.go backend/storage/entities_test.go
@@ -1144,7 +1144,7 @@ git commit -m "feat(storage): add SQLite migrations and CRUD for collections, wi
   - `func (a *App) ImportConnections() (int, error)` in `app.go`
 - Consumes: `sanitizeCSVCell` in `app.go:133-142`, `DBStorage.SaveCollection` from Task 2, `Storage.LoadConnections`/`SaveConnections` from Task 1.
 
-- [ ] **Step 1: Write failing tests for streaming export (>10k-cap removal, JSON/YAML/XML/CSV) and import**
+- [x] **Step 1: Write failing tests for streaming export (>10k-cap removal, JSON/YAML/XML/CSV) and import**
 
 Create `export_test.go`:
 
@@ -1239,12 +1239,12 @@ func TestParseImportPayload(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test . -run "TestStreamExportFormatsAndNo10kCap|TestParseImportPayload" -v`
 Expected: FAIL (`undefined: streamExportMessages`, `undefined: parseImportPayload`, `undefined: storage.NewDBStorageAtPathForTest`).
 
-- [ ] **Step 3: Add `StreamMessages` and `NewDBStorageAtPathForTest` to `backend/storage/sqlite.go`**
+- [x] **Step 3: Add `StreamMessages` and `NewDBStorageAtPathForTest` to `backend/storage/sqlite.go`**
 
 Append to `backend/storage/sqlite.go`:
 
@@ -1279,7 +1279,7 @@ func (s *DBStorage) StreamMessages(connID string, batchSize int, fn func([]mqtt.
 }
 ```
 
-- [ ] **Step 4: Create `export.go` and update `app.go`**
+- [x] **Step 4: Create `export.go` and update `app.go`**
 
 Create `export.go`:
 
@@ -1553,12 +1553,12 @@ func (a *App) ImportConnections() (int, error) {
 }
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `go test ./... -v`
 Expected: PASS across `main`, `backend/mqtt`, and `backend/storage`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add backend/storage/sqlite.go export.go export_test.go app.go
@@ -1582,7 +1582,7 @@ git commit -m "feat(export): add unlimited streaming json/yaml/xml/csv export an
   - `func (a *App) StopSimulation(id string) error` in `app.go`
 - Consumes: `MqttClient.StartSimulation(config SimulatorConfig, stopCtx context.Context) error` in `backend/mqtt/simulator.go:18-51`
 
-- [ ] **Step 1: Write failing test for `Manager.StartSimulation` and `Manager.StopSimulation`**
+- [x] **Step 1: Write failing test for `Manager.StartSimulation` and `Manager.StopSimulation`**
 
 Create `backend/connection/manager_test.go`:
 
@@ -1608,12 +1608,12 @@ func TestManagerSimulationErrorsWhenClientMissing(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test ./backend/connection -run TestManagerSimulationErrorsWhenClientMissing -v`
 Expected: FAIL (`m.StartSimulation undefined`, `m.StopSimulation undefined`).
 
-- [ ] **Step 3: Implement `StartSimulation` / `StopSimulation` in `backend/connection/manager.go` and bind on `*App` in `app.go`**
+- [x] **Step 3: Implement `StartSimulation` / `StopSimulation` in `backend/connection/manager.go` and bind on `*App` in `app.go`**
 
 Modify `backend/connection/manager.go`:
 1. Add `"context"` (already imported) and `simulations map[string]context.CancelFunc` to `Manager` and `NewManager()`.
@@ -1708,7 +1708,7 @@ func (a *App) StopSimulation(id string) error {
 }
 ```
 
-- [ ] **Step 4: Run tests, vet, regenerate Wails bindings, and verify frontend build**
+- [x] **Step 4: Run tests, vet, regenerate Wails bindings, and verify frontend build**
 
 Run:
 ```bash
@@ -1724,7 +1724,7 @@ Expected:
 - `wails generate module` updates `frontend/wailsjs/go/main/App.js`, `frontend/wailsjs/go/main/App.d.ts`, and `frontend/wailsjs/go/models.ts` with `ImportConnections`, `StartSimulation`, and `StopSimulation`.
 - `npm run build` (`tsc && vite build`) in `frontend/` exits 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/connection/manager.go backend/connection/manager_test.go app.go

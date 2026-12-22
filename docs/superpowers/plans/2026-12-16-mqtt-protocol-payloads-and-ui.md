@@ -38,7 +38,7 @@
   - `(*App).Publish(id, topic, payload string, qos byte, retain bool, props *mqtt.PublishPropsInput) error` in `app.go`
   - `useMqttStore.publish(id, topic, payload, qos, retain, props?)` in `frontend/src/store/useMqttStore.ts`
 
-- [ ] **Step 1: Write failing unit tests for `buildConnectPacket` (LastWill) and `PublishPropsInput.ToPaho()`**
+- [x] **Step 1: Write failing unit tests for `buildConnectPacket` (LastWill) and `PublishPropsInput.ToPaho()`**
 
 Append to `backend/mqtt/client_test.go`:
 
@@ -97,12 +97,12 @@ func TestPublishPropsInputToPaho(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `go test ./backend/mqtt/... -run "TestBuildConnectPacketIncludesLastWill|TestPublishPropsInputToPaho" -v`
 Expected: FAIL with undefined `buildConnectPacket`, `PublishPropsInput`, `UserPropertyKV`.
 
-- [ ] **Step 3: Implement `PublishPropsInput`, `buildConnectPacket`, and wire `Manager.Publish` + `App.Publish` + frontend**
+- [x] **Step 3: Implement `PublishPropsInput`, `buildConnectPacket`, and wire `Manager.Publish` + `App.Publish` + frontend**
 
 In `backend/mqtt/models.go`, add `UserPropertyKV` and `PublishPropsInput`:
 
@@ -230,7 +230,7 @@ const v5Props = {
 await publish(activeConnectionId, topic.trim(), expandedPayload, qos, retain, v5Props as any);
 ```
 
-- [ ] **Step 4: Run tests, regenerate Wails bindings, and verify frontend build**
+- [x] **Step 4: Run tests, regenerate Wails bindings, and verify frontend build**
 
 Run:
 ```bash
@@ -241,7 +241,7 @@ cd frontend && npm run build
 ```
 Expected: All Go tests PASS, `go vet` exits 0, `npm run build` exits 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/mqtt/models.go backend/mqtt/client.go backend/mqtt/client_test.go backend/connection/manager.go app.go frontend/src/store/useMqttStore.ts frontend/src/components/PublisherDrawer.tsx
@@ -266,7 +266,7 @@ git commit -m "feat(mqtt): wire LastWill in Connect and v5 PublishProperties end
   - `dialWebSocket(ctx context.Context, rawURL string, tlsCfg *tls.Config) (net.Conn, error)` in `backend/mqtt/ws_conn.go`
   - `buildTLSConfig(cfg ConnectionConfig) (*tls.Config, error)` in `backend/mqtt/client.go`
 
-- [ ] **Step 1: Write failing tests for `buildTLSConfig` and `dialWebSocket` using `httptest.Server`**
+- [x] **Step 1: Write failing tests for `buildTLSConfig` and `dialWebSocket` using `httptest.Server`**
 
 Add to `backend/mqtt/client_test.go`:
 
@@ -327,12 +327,12 @@ func TestDialWebSocketRoundTrip(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `go test ./backend/mqtt/... -run "TestBuildTLSConfigSupportsInsecureAndALPN|TestDialWebSocketRoundTrip" -v`
 Expected: FAIL with undefined `buildTLSConfig`, `dialWebSocket`, `InsecureSkipVerify`, `ALPNProtocols`.
 
-- [ ] **Step 3: Implement `ws_conn.go`, `buildTLSConfig`, `dial()` WebSocket branch, and `ConnectionModal.tsx` fields**
+- [x] **Step 3: Implement `ws_conn.go`, `buildTLSConfig`, `dial()` WebSocket branch, and `ConnectionModal.tsx` fields**
 
 Create `backend/mqtt/ws_conn.go`:
 
@@ -517,7 +517,7 @@ const [alpnInput, setAlpnInput] = useState((initialConfig?.alpnProtocols || []).
 )}
 ```
 
-- [ ] **Step 4: Run tests and verify build**
+- [x] **Step 4: Run tests and verify build**
 
 Run:
 ```bash
@@ -528,7 +528,7 @@ cd frontend && npm run build
 ```
 Expected: All Go tests PASS, `npm run build` exits 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/mqtt/ws_conn.go backend/mqtt/models.go backend/mqtt/client.go backend/mqtt/client_test.go frontend/src/components/ConnectionModal.tsx
@@ -553,7 +553,7 @@ git commit -m "feat(mqtt): add ws/wss WebSocket dialer and TLS InsecureSkipVerif
   - `scramAuther` implementing `paho.Auther` (`Authenticate(a *paho.Auth) *paho.Auth`, `Authenticated()`) in `backend/mqtt/scram.go`
   - `connectV3(c *MqttClient) error`, `disconnectV3(c *MqttClient) error`, `publishV3(...) error`, `subscribeV3(...) error`, `unsubscribeV3(...) error` in `backend/mqtt/v3_adapter.go`
 
-- [ ] **Step 1: Write failing tests for `scramAuther`**
+- [x] **Step 1: Write failing tests for `scramAuther`**
 
 Add to `backend/mqtt/client_test.go`:
 
@@ -575,12 +575,12 @@ func TestScramAutherClientFirstAndAlgorithms(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test ./backend/mqtt/... -run TestScramAutherClientFirstAndAlgorithms -v`
 Expected: FAIL with undefined `newScramAuther`.
 
-- [ ] **Step 3: Implement `scram.go`, `v3_adapter.go`, `models.go`, and `client.go` routing**
+- [x] **Step 3: Implement `scram.go`, `v3_adapter.go`, `models.go`, and `client.go` routing**
 
 Create `backend/mqtt/scram.go`:
 
@@ -923,7 +923,7 @@ In `Connect()` before `paho.NewClient(...)`:
 
 Pass `Auth: auther` into `paho.ClientConfig{...}` and call `client.Connect(ctx, pkt)`. In `Disconnect()`, `Publish()`, `Subscribe()`, `Unsubscribe()`, check `if c.Config.Version == "3.1.1"` and return `disconnectV3(c)`, `publishV3(c, ...)`, `subscribeV3(c, ...)`, `unsubscribeV3(c, ...)`.
 
-- [ ] **Step 4: Install dependency, run tests, and verify**
+- [x] **Step 4: Install dependency, run tests, and verify**
 
 Run:
 ```bash
@@ -933,7 +933,7 @@ go vet ./...
 ```
 Expected: PASS and `go vet` exits 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add go.mod go.sum backend/mqtt/scram.go backend/mqtt/v3_adapter.go backend/mqtt/models.go backend/mqtt/client.go backend/mqtt/client_test.go
@@ -958,7 +958,7 @@ git commit -m "feat(mqtt): add MQTT 3.1.1 adapter and MQTT 5.0 SCRAM enhanced au
   - `ExecuteTransformScript(script string, payload string, msgType string, direction string) (string, error)` in `backend/mqtt/scripts.go`
   - `(*App).DecodePayload(b64, format string, gunzip bool) (string, error)`, `(*App).DecodeAvroPayload(b64, schemaJSON string) (string, error)`, `(*App).DecodeProtobufPayload(b64, descriptorSetB64, messageName string) (string, error)`, `(*App).ExecuteScript(script, payload, msgType, direction string) (string, error)` in `app.go`
 
-- [ ] **Step 1: Write failing tests for CBOR/MsgPack/Gzip/Protobuf codecs and `goja` script runner**
+- [x] **Step 1: Write failing tests for CBOR/MsgPack/Gzip/Protobuf codecs and `goja` script runner**
 
 Create `backend/mqtt/codecs_test.go`:
 
@@ -1104,12 +1104,12 @@ func TestDecodeProtobufPayloadSimple(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `go test ./backend/mqtt/... -run "TestEncodeDecodeCBORAndMsgPack|TestDecodePayloadWithGzip|TestDecodeProtobufPayloadSimple|TestExecuteTransformScript" -v`
 Expected: FAIL with undefined `EncodePayload`, `DecodePayload`, `DecodeProtobufPayload`, `ExecuteTransformScript`.
 
-- [ ] **Step 3: Implement `codecs.go`, `scripts.go`, `app.go` bindings, and `PayloadInspector.tsx` format selector**
+- [x] **Step 3: Implement `codecs.go`, `scripts.go`, `app.go` bindings, and `PayloadInspector.tsx` format selector**
 
 Create `backend/mqtt/codecs.go`:
 
@@ -1353,7 +1353,7 @@ const handleDecodeCodec = async (rawPayload: string, fmt: 'auto' | 'cbor' | 'msg
 };
 ```
 
-- [ ] **Step 4: Install dependencies, run tests, and verify build**
+- [x] **Step 4: Install dependencies, run tests, and verify build**
 
 Run:
 ```bash
@@ -1365,7 +1365,7 @@ cd frontend && npm run build
 ```
 Expected: All Go tests PASS, `npm run build` exits 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add go.mod go.sum backend/mqtt/codecs.go backend/mqtt/scripts.go backend/mqtt/codecs_test.go app.go frontend/src/components/PayloadInspector.tsx
@@ -1390,7 +1390,7 @@ git commit -m "feat(payloads): add CBOR, MsgPack, Gzip, Avro, Protobuf, and goja
 - Produces:
   - `AnalyticsView`, `LogsView`, `SettingsView`, `ScriptsView` React components rendered when `currentView` matches `'analytics' | 'logs' | 'settings' | 'scripts'`.
 
-- [ ] **Step 1: Add `'scripts' | 'settings'` to `currentView` in `useMqttStore.ts` and navigation buttons in `AppSidebar.tsx`**
+- [x] **Step 1: Add `'scripts' | 'settings'` to `currentView` in `useMqttStore.ts` and navigation buttons in `AppSidebar.tsx`**
 
 In `frontend/src/store/useMqttStore.ts:103`:
 
@@ -1440,7 +1440,7 @@ In `frontend/src/components/AppSidebar.tsx`, import `BarChart3, ScrollText, Code
 </Button>
 ```
 
-- [ ] **Step 2: Create `AnalyticsView.tsx`, `LogsView.tsx`, `SettingsView.tsx`, and `ScriptsView.tsx`**
+- [x] **Step 2: Create `AnalyticsView.tsx`, `LogsView.tsx`, `SettingsView.tsx`, and `ScriptsView.tsx`**
 
 Create `frontend/src/components/AnalyticsView.tsx`:
 
@@ -1624,7 +1624,7 @@ export const ScriptsView: React.FC = () => {
 export default ScriptsView;
 ```
 
-- [ ] **Step 3: Wire views into `frontend/src/App.tsx`**
+- [x] **Step 3: Wire views into `frontend/src/App.tsx`**
 
 In `frontend/src/App.tsx`, import the 4 views and render them inside `<main>`:
 
@@ -1642,7 +1642,7 @@ import ScriptsView from './components/ScriptsView';
 {currentView === 'settings' && <SettingsView />}
 ```
 
-- [ ] **Step 4: Verify TypeScript and Vite production build**
+- [x] **Step 4: Verify TypeScript and Vite production build**
 
 Run:
 ```bash
@@ -1650,7 +1650,7 @@ cd frontend && npm run build
 ```
 Expected: `tsc && vite build` exits 0 with zero errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add frontend/src/components/AnalyticsView.tsx frontend/src/components/LogsView.tsx frontend/src/components/SettingsView.tsx frontend/src/components/ScriptsView.tsx frontend/src/store/useMqttStore.ts frontend/src/components/AppSidebar.tsx frontend/src/App.tsx

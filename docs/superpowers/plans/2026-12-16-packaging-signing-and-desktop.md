@@ -30,7 +30,7 @@
 - Consumes: `AppVersion` const in `app.go` (`"1.1.0"`).
 - Produces: Synchronized `wails.json` `info.productVersion` (`"1.1.0"`) and `build/darwin/Info.plist` template with `NSAppTransportSecurity` (`NSAllowsLocalNetworking: true`).
 
-- [ ] **Step 1: Write the failing version-sync test**
+- [x] **Step 1: Write the failing version-sync test**
 
 Create `app_version_test.go`:
 
@@ -76,12 +76,12 @@ func TestVersionConsistency(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test -v -run TestVersionConsistency .`
 Expected: FAIL with `wails.json info.productVersion = "", want "1.1.0"`
 
-- [ ] **Step 3: Update `wails.json` and `build/darwin/Info.plist`**
+- [x] **Step 3: Update `wails.json` and `build/darwin/Info.plist`**
 
 Update `wails.json`:
 
@@ -181,12 +181,12 @@ Update `build/darwin/Info.plist` to explicitly include `NSAppTransportSecurity` 
 </plist>
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `go test -v -run TestVersionConsistency .`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add wails.json build/darwin/Info.plist app_version_test.go
@@ -206,7 +206,7 @@ git commit -m "build: sync wails.json productVersion with AppVersion and Info.pl
 - Consumes: `build/bin/mqttgo.app` produced by `wails build -platform darwin/universal`.
 - Produces: `build/darwin/entitlements.plist` (minimal WKWebView-safe entitlements without `allow-jit` or `disable-library-validation`) and `Makefile` targets (`build-darwin`, `sign-darwin`, `notarize-darwin`, `verify-signing`).
 
-- [ ] **Step 1: Write the failing entitlements validation test**
+- [x] **Step 1: Write the failing entitlements validation test**
 
 Create `build/darwin/entitlements_test.go`:
 
@@ -245,12 +245,12 @@ func TestEntitlementsPlistValidAndMinimal(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test -v ./build/darwin/...`
 Expected: FAIL with `open entitlements.plist: no such file or directory`
 
-- [ ] **Step 3: Create `build/darwin/entitlements.plist` and `Makefile`**
+- [x] **Step 3: Create `build/darwin/entitlements.plist` and `Makefile`**
 
 Create `build/darwin/entitlements.plist`:
 
@@ -299,12 +299,12 @@ cli-build:
 	go build -o build/bin/mqttgo-cli ./cmd/mqttgo-cli
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `go test -v ./build/darwin/... && plutil -lint build/darwin/entitlements.plist`
 Expected: PASS and `build/darwin/entitlements.plist: OK`
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add build/darwin/entitlements.plist build/darwin/entitlements_test.go Makefile
@@ -325,7 +325,7 @@ git commit -m "build: add macOS entitlements, hardened runtime signing, and nota
 - Consumes: `github.com/wailsapp/wails/v2/pkg/menu`, `github.com/wailsapp/wails/v2/pkg/menu/keys`, `github.com/wailsapp/wails/v2/pkg/runtime`.
 - Produces: `menu.BuildAppMenu(getCtx func() context.Context) *wailsmenu.Menu` emitting Wails events `menu:new-connection`, `menu:export-messages`, `menu:toggle-explorer`, `menu:toggle-inspector`, `menu:toggle-publisher`, and `menu:check-updates`, wired in `main.go` and subscribed in `frontend/src/App.tsx`.
 
-- [ ] **Step 1: Write the failing menu structure test**
+- [x] **Step 1: Write the failing menu structure test**
 
 Create `backend/menu/menu_test.go`:
 
@@ -354,12 +354,12 @@ func TestBuildAppMenuStructure(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test -v ./backend/menu/...`
 Expected: FAIL with package `mqttgo/backend/menu` not found
 
-- [ ] **Step 3: Implement `backend/menu/menu.go`, wire into `main.go`, and subscribe in `frontend/src/App.tsx`**
+- [x] **Step 3: Implement `backend/menu/menu.go`, wire into `main.go`, and subscribe in `frontend/src/App.tsx`**
 
 Create `backend/menu/menu.go`:
 
@@ -496,12 +496,12 @@ Inside `App()` in `frontend/src/App.tsx`:
     }, [activeConnectionId, exportMessages, toggleExplorer, toggleInspector, togglePublisher]);
 ```
 
-- [ ] **Step 4: Run tests and frontend build**
+- [x] **Step 4: Run tests and frontend build**
 
 Run: `go test -v ./backend/menu/... && go vet ./...`
 Expected: PASS and exit code 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/menu/menu.go backend/menu/menu_test.go main.go frontend/src/App.tsx
@@ -521,7 +521,7 @@ git commit -m "feat: add native ApplicationMenu with keyboard shortcuts"
 - Consumes: `AppVersion` const in `app.go`.
 - Produces: `updater.UpdateInfo`, `updater.CheckLatest(ctx context.Context, apiURL string, currentVersion string) (UpdateInfo, error)`, and `(*App).CheckForUpdates() (updater.UpdateInfo, error)` in `app.go`.
 
-- [ ] **Step 1: Write the failing update-checker test**
+- [x] **Step 1: Write the failing update-checker test**
 
 Create `backend/updater/updater_test.go`:
 
@@ -576,12 +576,12 @@ func TestCheckLatestUpToDate(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test -v ./backend/updater/...`
 Expected: FAIL with package `mqttgo/backend/updater` not found
 
-- [ ] **Step 3: Implement `backend/updater/updater.go` and bind `CheckForUpdates` in `app.go`**
+- [x] **Step 3: Implement `backend/updater/updater.go` and bind `CheckForUpdates` in `app.go`**
 
 Create `backend/updater/updater.go`:
 
@@ -688,12 +688,12 @@ func (a *App) CheckForUpdates() (updater.UpdateInfo, error) {
 }
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `go test -v ./backend/updater/... && go vet ./...`
 Expected: PASS and exit code 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/updater/updater.go backend/updater/updater_test.go app.go
@@ -714,7 +714,7 @@ git commit -m "feat: add stdlib GitHub Releases update checker"
 - Consumes: `mqtt.ConnectionConfig`, `mqtt.NewMqttClient`, `mqtt.StatusConnected` from `mqttgo/backend/mqtt`.
 - Produces: `cmd/mqttgo-cli` (`pub` and `sub` subcommands) and `frontend/src/i18n/index.ts` (`Locale`, `t(locale, key)`).
 
-- [ ] **Step 1: Write the failing CLI flag-parsing test**
+- [x] **Step 1: Write the failing CLI flag-parsing test**
 
 Create `cmd/mqttgo-cli/main_test.go`:
 
@@ -746,12 +746,12 @@ func TestParseCLIArgsMissingTopic(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `go test -v ./cmd/mqttgo-cli/...`
 Expected: FAIL with `parseArgs` undefined
 
-- [ ] **Step 3: Implement `cmd/mqttgo-cli/main.go`, `frontend/src/i18n/index.ts`, and `locale` store state**
+- [x] **Step 3: Implement `cmd/mqttgo-cli/main.go`, `frontend/src/i18n/index.ts`, and `locale` store state**
 
 Create `cmd/mqttgo-cli/main.go`:
 
@@ -908,7 +908,7 @@ In `frontend/src/store/useMqttStore.ts`, add `locale: Locale` and `setLocale: (l
     },
 ```
 
-- [ ] **Step 4: Run all tests, vet, CLI build, and frontend build**
+- [x] **Step 4: Run all tests, vet, CLI build, and frontend build**
 
 Run:
 ```bash
@@ -919,7 +919,7 @@ cd frontend && npm run build
 ```
 Expected: All Go tests PASS, `go vet` exits 0, `build/bin/mqttgo-cli` builds cleanly, and `tsc && vite build` succeeds.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add cmd/mqttgo-cli/main.go cmd/mqttgo-cli/main_test.go frontend/src/i18n/index.ts frontend/src/store/useMqttStore.ts
